@@ -1,0 +1,3186 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECHO — الرواية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --bg2: #080d1a;
+    --blue: #0af;
+    --blue-dim: #0af4;
+    --blue-glow: #0af2;
+    --red: #ff3355;
+    --amber: #ffb300;
+    --white: #e8eef8;
+    --muted: #5a7090;
+    --rain-color: #0af1;
+    --font-arabic: 'Cairo', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--font-arabic);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  /* ── RAIN CANVAS ── */
+  #rain-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.35;
+  }
+
+  /* ── SCANLINES ── */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── VIGNETTE ── */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── INTRO SCREEN ── */
+  #intro {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #000;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: opacity 1.5s ease;
+  }
+  #intro.fade-out { opacity: 0; pointer-events: none; }
+
+  .intro-logo {
+    font-family: var(--font-mono);
+    font-size: clamp(4rem, 15vw, 10rem);
+    color: var(--blue);
+    letter-spacing: 0.3em;
+    text-shadow: 0 0 40px var(--blue), 0 0 80px var(--blue-dim), 0 0 120px var(--blue-glow);
+    animation: glitch-logo 4s infinite;
+  }
+
+  @keyframes glitch-logo {
+    0%, 90%, 100% { 
+      text-shadow: 0 0 40px var(--blue), 0 0 80px var(--blue-dim);
+      transform: translate(0);
+    }
+    91% { transform: translate(-3px, 1px); text-shadow: -3px 0 var(--red), 3px 0 var(--blue); }
+    92% { transform: translate(3px, -1px); text-shadow: 3px 0 var(--amber), -3px 0 var(--blue); }
+    93% { transform: translate(0); }
+    95% { transform: translate(2px, 0); }
+    96% { transform: translate(-2px, 0); }
+    97% { transform: translate(0); }
+  }
+
+  .intro-sub {
+    font-family: var(--font-arabic);
+    font-size: 1rem;
+    color: var(--muted);
+    margin-top: 2rem;
+    letter-spacing: 0.2em;
+    animation: blink 2s ease infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+  .intro-line {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--blue-dim);
+    margin-top: 3rem;
+    animation: typing 3s steps(40) infinite;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  @keyframes typing {
+    0% { width: 0; }
+    50% { width: 100%; }
+    100% { width: 0; }
+  }
+
+  /* ── PROGRESS BAR ── */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--blue), var(--red));
+    box-shadow: 0 0 8px var(--blue);
+    z-index: 100;
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  /* ── NAV ── */
+  #top-nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 50;
+    background: linear-gradient(to bottom, rgba(5,8,16,0.95), transparent);
+  }
+
+  .nav-title {
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    color: var(--blue);
+    text-shadow: 0 0 10px var(--blue);
+    letter-spacing: 0.2em;
+  }
+
+  .nav-status {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-align: left;
+    direction: ltr;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+    margin-left: 6px;
+    animation: pulse-dot 2s infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.3; transform: scale(0.7); }
+  }
+
+  /* ── MAIN CONTENT ── */
+  #story-wrapper {
+    position: relative;
+    z-index: 2;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 8rem 2rem 6rem;
+  }
+
+  /* ── STORY TITLE ── */
+  .story-title {
+    font-family: var(--font-mono);
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    text-align: center;
+    color: var(--blue);
+    text-shadow: 0 0 30px var(--blue), 0 0 60px var(--blue-dim);
+    letter-spacing: 0.3em;
+    margin: 3rem 0 4rem;
+    animation: title-glow 3s ease infinite alternate;
+  }
+
+  @keyframes title-glow {
+    from { text-shadow: 0 0 20px var(--blue), 0 0 40px var(--blue-dim); }
+    to { text-shadow: 0 0 40px var(--blue), 0 0 80px var(--blue-dim), 0 0 120px rgba(0,170,255,0.2); }
+  }
+
+  /* ── CHAPTER TITLES ── */
+  .chapter-title {
+    font-family: var(--font-arabic);
+    font-size: clamp(1.3rem, 4vw, 1.8rem);
+    font-weight: 700;
+    color: var(--white);
+    margin: 4rem 0 0.5rem;
+    padding: 1.5rem 1.5rem 1.5rem 2rem;
+    border-right: 3px solid var(--blue);
+    border-left: 1px solid var(--blue-glow);
+    background: linear-gradient(to left, var(--bg2), transparent);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chapter-title::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 3px;
+    background: var(--blue);
+    box-shadow: 0 0 15px var(--blue), 0 0 30px var(--blue-dim);
+  }
+
+  .chapter-title::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(to left, var(--blue-dim), transparent);
+  }
+
+  /* ── PART TITLES ── */
+  .part-title {
+    font-family: var(--font-arabic);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin: 2.5rem 0 1.5rem;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .part-title::before {
+    content: '//';
+    font-family: var(--font-mono);
+    color: var(--blue);
+    font-size: 0.8rem;
+  }
+
+  /* ── STORY PARAGRAPHS ── */
+  .story-p {
+    font-family: var(--font-arabic);
+    font-size: clamp(1rem, 2.5vw, 1.15rem);
+    line-height: 2.1;
+    color: var(--white);
+    margin: 0.8rem 0;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .story-p.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── SYSTEM MESSAGES ── */
+  .system-msg {
+    margin: 1.2rem 0;
+    direction: ltr;
+    text-align: left;
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  .system-msg.visible {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .sys-inner {
+    font-family: var(--font-mono);
+    font-size: clamp(0.75rem, 2vw, 0.9rem);
+    color: var(--blue);
+    background: rgba(0,170,255,0.06);
+    border: 1px solid rgba(0,170,255,0.2);
+    border-left: 3px solid var(--blue);
+    padding: 0.5rem 1rem;
+    display: inline-block;
+    border-radius: 2px;
+    box-shadow: 0 0 20px rgba(0,170,255,0.05), inset 0 0 20px rgba(0,170,255,0.02);
+    position: relative;
+    animation: sys-flicker 8s infinite;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  @keyframes sys-flicker {
+    0%, 98%, 100% { opacity: 1; }
+    99% { opacity: 0.7; }
+  }
+
+  .sys-inner::before {
+    content: '> ';
+    color: var(--muted);
+    opacity: 0.6;
+  }
+
+  /* Special: VEIL_0, Subject names, warnings */
+  .system-msg.warning .sys-inner {
+    color: var(--red);
+    border-color: rgba(255,51,85,0.3);
+    border-left-color: var(--red);
+    background: rgba(255,51,85,0.05);
+    box-shadow: 0 0 20px rgba(255,51,85,0.1);
+    animation: red-pulse 2s infinite;
+  }
+
+  @keyframes red-pulse {
+    0%, 100% { box-shadow: 0 0 10px rgba(255,51,85,0.1); }
+    50% { box-shadow: 0 0 25px rgba(255,51,85,0.3); }
+  }
+
+  /* ── SCENE BREAK ── */
+  .scene-break {
+    text-align: center;
+    margin: 3.5rem 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .scene-break::before,
+  .scene-break::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--blue-dim), transparent);
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { 
+    background: var(--blue-dim);
+    border-radius: 2px;
+  }
+
+  /* ── AMBIENT CORNER DECOR ── */
+  .corner-decor {
+    position: fixed;
+    width: 80px; height: 80px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.4;
+  }
+  .corner-decor.tl { top: 60px; right: 0; }
+  .corner-decor.br { bottom: 0; left: 0; }
+
+  .corner-decor svg { fill: none; stroke: var(--blue); stroke-width: 1; }
+
+  /* ── FLOATING PARTICLES ── */
+  .particle {
+    position: fixed;
+    width: 2px; height: 2px;
+    background: var(--blue);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+    animation: float-up linear infinite;
+    opacity: 0;
+  }
+
+  @keyframes float-up {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.2; }
+    100% { transform: translateY(-20px) translateX(var(--drift)); opacity: 0; }
+  }
+
+  /* ── CHAPTER COUNTER ── */
+  .chapter-counter {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--blue);
+    opacity: 0.5;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.2em;
+  }
+
+  /* ── FADE IN ANIMATION ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .chapter-title, .part-title {
+    opacity: 0;
+    animation: none;
+  }
+  .chapter-title.visible, .part-title.visible {
+    animation: fadeUp 0.7s ease forwards;
+  }
+
+  /* mobile */
+  @media (max-width: 600px) {
+    #story-wrapper { padding: 6rem 1.2rem 4rem; }
+    .intro-logo { letter-spacing: 0.15em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Intro Screen -->
+<div id="intro">
+  <div class="intro-logo">ECHO</div>
+  <div class="intro-sub">اضغط في أي مكان للبدء</div>
+  <div class="intro-line">INITIALIZING ENCRYPTED CONNECTION... SUBJECT 13 LOCATED...</div>
+</div>
+
+<!-- Rain Canvas -->
+<canvas id="rain-canvas"></canvas>
+
+<!-- Progress Bar -->
+<div id="progress-bar"></div>
+
+<!-- Navigation -->
+<div id="top-nav">
+  <div class="nav-title">ECHO</div>
+  <div class="nav-status">
+    <span class="status-dot"></span>
+    CONNECTION ENCRYPTED
+  </div>
+</div>
+
+<!-- Corner Decors -->
+<div class="corner-decor tl">
+  <svg viewBox="0 0 80 80"><path d="M80,0 L80,30 M80,0 L50,0"/><circle cx="80" cy="0" r="3"/></svg>
+</div>
+<div class="corner-decor br">
+  <svg viewBox="0 0 80 80"><path d="M0,80 L0,50 M0,80 L30,80"/><circle cx="0" cy="80" r="3"/></svg>
+</div>
+
+<!-- Story Content -->
+<div id="story-wrapper">
+<h1 class="story-title">								<strong>(ECHO)</strong></h1>
+<h2 class="chapter-title"><em>الفصل الاول</em></h2>
+<h3 class="part-title"><em>الجزء الاول</em></h3>
+<p class="story-p">المطر كان بيخبط على شبابيك العمارة القديمة في وسط القاهرة، والساعة عدّت اتنين بعد نص الليل.</p>
+<p class="story-p">نور الشاشة الأزرق كان الشيء الوحيد اللي منوّر أوضة “آدم”، شاب معروف وسط مجتمعات الإنترنت باسم:</p>
+<p class="system-msg"><span class="sys-inner">ShadowX</span></p>
+<p class="story-p">على الطرف التاني من المدينة، وسط أوضة مليانة شاشات وأسلاك وكوبايات قهوة فاضية، كانت قاعدة بنت اسمها “ليلى”…</p>
+<p class="story-p">الاسم اللي محدش يعرفه غير من ورا الشاشة:</p>
+<p class="system-msg"><span class="sys-inner">NullByte</span></p>
+<p class="story-p">ظهر إشعار صغير.</p>
+<p class="system-msg"><span class="sys-inner">NullByte is typing…</span></p>
+<p class="story-p">آدم ابتسم ابتسامة خفيفة وهو يرجع لورا في كرسيه.</p>
+<p class="system-msg"><span class="sys-inner">[02:13 AM | Encrypted Chatroom]</span></p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">إنت متأخر عشر دقايق.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">كنت بتأكد إن محدش متابع الاتصال.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">ولا مرة شوفتك متوتر كده.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">لأن الليلة دي مختلفة.</p>
+<p class="story-p">اتأخرت الرسالة الجاية شوية… كأنها كانت بتفكر قبل ما تبعتها.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">وصلتك الملفات؟</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">أيوه… بس ناقص جزء.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">الجزء الأخير عندي.</p>
+<p class="story-p">سكت آدم لحظة، عينه بتتحرك بين سطور الكود اللي قدامه وخريطة رقمية بتلف على الشاشة.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">إنتِ متأكدة إننا نكمل؟</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">بعد كل اللي حصل؟</p>
+<p class="story-p">لازم نكمل.</p>
+<p class="story-p">الرعد ضرب بعيد، والكهربا في أوضة ليلى رمشت للحظة.</p>
+<p class="story-p">كانت تعرف إن اللي بيعملوه خطر… مش لأنه اختراق خارق زي الأفلام، لكن لأنهم بيحاولوا يكشفوا شبكة فساد إلكتروني بتسرّب بيانات ناس أبرياء.</p>
+<p class="story-p">ولا واحد فيهم كان “شرير”.</p>
+<p class="story-p">كانوا مجرد اتنين أذكياء جدًا… دخلوا لعبة أكبر منهم.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">لقيت اسم غريب جوه السيرفرات.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">مين؟</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="system-msg"><span class="sys-inner">“Black Veil”.</span></p>
+<p class="story-p">فضلت خانة الكتابة شغالة عند ليلى… وبعدين اختفت… ورجعت تاني.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">إقفل كل حاجة حالًا.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">ليه?</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">لأن الاسم ده مش مجرد جروب.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">تقصد إيه؟</p>
+<p class="story-p">جت الرسالة الأخيرة أبطأ من المعتاد.</p>
+<p class="system-msg"><span class="sys-inner">NullByte:</span></p>
+<p class="story-p">إحنا مش أول ناس يوصلوا للمكان ده…</p>
+<p class="story-p">وآخر واحد حاول… اختفى.</p>
+<p class="story-p">تجمّد آدم مكانه.</p>
+<p class="story-p">وفي نفس الثانية…</p>
+<p class="story-p">نور الكاميرا عند اللابتوب اشتغل لوحده.</p>
+<p class="system-msg"><span class="sys-inner">Connection unstable…</span></p>
+<p class="system-msg"><span class="sys-inner">Unknown User Joined The Chat</span></p>
+<p class="story-p">الاسم ظهر بحروف حمراء بطيئة:</p>
+<p class="system-msg"><span class="sys-inner">VEIL\_0</span></p>
+<p class="story-p">وبعدها مباشرة وصلت رسالة واحدة بس:</p>
+<p class="story-p">“كان المفروض توقفوا من زمان.”</p>
+<p class="story-p">انقطع الاتصال.</p>
+<p class="story-p">وساد الصمت.</p>
+<p class="story-p">لكن في وسط السواد… كان فيه إشعار صغير لسه بينور على شاشة آدم:</p>
+<p class="system-msg"><span class="sys-inner">NullByte is online.</span></p>
+<h3 class="part-title">الجزء التاني</h3>
+<p class="story-p">صوت المروحة القديمة in أوضة آدم بقى أعلى فجأة… أو يمكن هو اللي بقى سامع كل حاجة بوضوح زيادة.</p>
+<p class="story-p">إيده كانت ثابتة فوق الكيبورد، لكن قلبه كان بيدق بعنف.</p>
+<p class="story-p">الرسالة الحمراء لسه معلقة على الشاشة:</p>
+<p class="story-p">“كان المفروض توقفوا من زمان.”</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">اختفت.</p>
+<p class="story-p">كأنها عمرها ما كانت موجودة.</p>
+<p class="story-p">لكن الحاجة الوحيدة اللي ما اختفتش… كانت مؤشر أخضر صغير جنب اسم NullByte.</p>
+<p class="system-msg"><span class="sys-inner">Online.</span></p>
+<p class="story-p">آدم كتب بسرعة:</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">ليلى؟ إنتِ كويسة؟</p>
+<p class="story-p">مفيش رد.</p>
+<p class="story-p">كتب تاني.</p>
+<p class="system-msg"><span class="sys-inner">ShadowX:</span></p>
+<p class="story-p">ردّي عليا.</p>
+<p class="story-p">ولا نقطة كتابة ظهرت.</p>
+<p class="story-p">بس فجأة… وصله ملف صوتي.</p>
+<p class="story-p">مدته: 11 ثانية.</p>
+<p class="story-p">اتردد لحظة قبل ما يفتحه.</p>
+<p class="story-p">أول ثانيتين كانوا مجرد تشويش.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">صوت أنفاس سريعة.</p>
+<p class="story-p">وصوت ليلى، واطي جدًا:</p>
+<p class="story-p">“آدم… اقفل الجهاز… هم عرفوا مكان—”</p>
+<p class="story-p">الصوت اتقطع بعنف.</p>
+<p class="story-p">وبعده مباشرة سمع خبطة قوية… كأن باب اتكسر.</p>
+<p class="story-p">الملف وقف.</p>
+<p class="story-p">الصمت اللي بعده كان أسوأ من أي صوت.</p>
+<p class="story-p">آدم قام من كرسيه بسرعة لدرجة إن الكوباية وقعت واتكسرت على الأرض.</p>
+<p class="story-p">فتح أكتر من شاشة، بدأ يراجع سجلات الاتصال، عناوين الشبكات، أي أثر يوصل لهوية الشخص اللي دخل عليهم.</p>
+<p class="story-p">لكن كل شيء كان نظيف بشكل مرعب.</p>
+<p class="story-p">الشخص ده… ما سابش أي أثر.</p>
+<p class="story-p">وده مستحيل تقريبًا.</p>
+<p class="story-p">إلا لو…</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">همسها لنفسه.</p>
+<p class="story-p">إلا لو الشخص ده أصلًا كان جزء من النظام.</p>
+<p class="story-p">في الجهة التانية من القاهرة…</p>
+<p class="story-p">كانت ليلى مستخبية تحت مكتب معدني في أوضة ضلمة، إيديها بتترعش وهي كاتمة نفسها.</p>
+<p class="story-p">الأوضة اللي كانت من ساعة مليانة شاشات منورة بقت ساكتة تمامًا.</p>
+<p class="story-p">كل الأجهزة اتقفلت لوحدها.</p>
+<p class="story-p">ما عدا شاشة واحدة.</p>
+<p class="story-p">سودا.</p>
+<p class="story-p">وفي نصها جملة بيضا واحدة:</p>
+<p class="system-msg"><span class="sys-inner">WE SEE EVERYTHING.</span></p>
+<p class="story-p">خطوات تقيلة اتحركت برا الأوضة.</p>
+<p class="story-p">واحد.</p>
+<p class="story-p">اتنين.</p>
+<p class="story-p">تلاتة.</p>
+<p class="story-p">مش شخص واحد.</p>
+<p class="story-p">أكتر.</p>
+<p class="story-p">ليلى حاولت تتحكم في نفسها.</p>
+<p class="story-p">إيدها زحفت ببطء ناحية فلاشة صغيرة متعلقة في سلسلة مفاتيحها.</p>
+<p class="story-p">الفلاشة دي كانت سبب كل حاجة.</p>
+<p class="story-p">الدليل الوحيد.</p>
+<p class="story-p">الملفات اللي تثبت إن “Black Veil” مش مجرد مجموعة هاكرز…</p>
+<p class="story-p">لكن مشروع مراقبة سري بيجمع بيانات ملايين الناس: مكالماتهم، كاميراتهم، رسائلهم… حتى التسجيلات اللي الناس فاكرة إنها اتمسحت.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">رن تليفونها.</p>
+<p class="story-p">الاهتزاز نفسه خلا الدم يتجمد في عروقها.</p>
+<p class="story-p">بصت للشاشة.</p>
+<p class="story-p">رقم مجهول.</p>
+<p class="story-p">لكن اللي رعبها فعلًا…</p>
+<p class="story-p">إن الاسم اللي ظهر تحت الرقم كان:</p>
+<p class="system-msg"><span class="sys-inner">ShadowX</span></p>
+<p class="story-p">رجع آدم يبص لشاشته بدهشة.</p>
+<p class="story-p">هو ما اتصلش.</p>
+<p class="story-p">التليفون كان قدامه أصلًا.</p>
+<p class="story-p">بدأ نفسه يسرع.</p>
+<p class="story-p">وبعدين وصلتله رسالة جديدة من حساب ليلى.</p>
+<p class="story-p">لكن الرسالة كانت غريبة.</p>
+<p class="story-p">مجرد إحداثيات.</p>
+<p class="story-p">ومعاد.</p>
+<p class="system-msg"><span class="sys-inner">30.0444° N</span></p>
+<p class="system-msg"><span class="sys-inner">31.2357° E</span></p>
+<p class="system-msg"><span class="sys-inner">03:30 AM</span></p>
+<p class="story-p">تحتهم سطر واحد:</p>
+<p class="story-p">“لو تثق فيا… تعالى لوحدك.”</p>
+<p class="story-p">الساعة كانت 3:07.</p>
+<p class="story-p">القاهرة برا كانت شبه مدينة مهجورة.</p>
+<p class="story-p">آدم كان سايق عربيته وسط الشوارع الفاضية، نور الأعمدة بيقطع الضلمة ثانية ويرجع يسيبها تاني.</p>
+<p class="story-p">كل إشارة كانت حمراء.</p>
+<p class="story-p">كل عربية معدية كان بيشك فيها.</p>
+<p class="story-p">كل مرة يبص في المراية الخلفية يحس إن عربية سودا ماشية وراه… لكنها تختفي عند أول ملف.</p>
+<p class="story-p">وصل للمكان أخيرًا.</p>
+<p class="story-p">مبنى قديم مهجور قريب من النيل.</p>
+<p class="story-p">الإحداثيات وقفت هنا.</p>
+<p class="story-p">نزل ببطء.</p>
+<p class="story-p">الموبايل فقد الشبكة فورًا.</p>
+<p class="story-p">وده خلا معدته تنقبض.</p>
+<p class="story-p">البام الحديد للمبنى كان مفتوح سنة صغيرة… كأنه مستنيه.</p>
+<p class="story-p">دخل.</p>
+<p class="story-p">ريحة تراب ورطوبة ضربت وشه.</p>
+<p class="story-p">الضلمة كثيفة بشكل غريب.</p>
+<p class="story-p">طلع كشاف صغير من جيبه وبدأ يتحرك.</p>
+<p class="story-p">الدور الأول فاضي.</p>
+<p class="story-p">الثاني فاضي.</p>
+<p class="story-p">لكن في الدور التالت…</p>
+<p class="story-p">سمع صوت.</p>
+<p class="story-p">همس.</p>
+<p class="story-p">بعدين صوت شاشة قديمة بتشتغل.</p>
+<p class="story-p">لف بسرعة ناحية الصوت.</p>
+<p class="story-p">أوضة صغيرة في آخر الممر.</p>
+<p class="story-p">دخلها بحذر.</p>
+<p class="story-p">وكانت فاضية.</p>
+<p class="story-p">إلا من كمبيوتر واحد شغال.</p>
+<p class="story-p">وعلى الشاشة…</p>
+<p class="story-p">كاميرا مباشرة ليه هو.</p>
+<p class="story-p">واقف جوه الأوضة.</p>
+<p class="story-p">اتجمد مكانه.</p>
+<p class="story-p">وبعدين ظهرت رسالة جديدة:</p>
+<p class="story-p">“أهلاً يا ShadowX.”</p>
+<p class="story-p">الكمبيوتر بدأ يعرض صور بسرعة.</p>
+<p class="story-p">صور له.</p>
+<p class="story-p">في الجامعة.</p>
+<p class="story-p">في الكافيه.</p>
+<p class="story-p">قدام بيته.</p>
+<p class="story-p">حتى صورة ليه من أسبوع… وهو واقف بيشتري قهوة.</p>
+<p class="story-p">إحساس بارد زحف في ضهره.</p>
+<p class="story-p">الشخص ده كان بيراقبه من زمان.</p>
+<p class="story-p">لكن ليه؟</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">باب الأوضة اتقفل بعنف وراه.</p>
+<p class="story-p">لف بسرعة.</p>
+<p class="story-p">وفي الضلمة…</p>
+<p class="story-p">شاف شخص واقف.</p>
+<p class="story-p">هود أسود.</p>
+<p class="story-p">ملامحه مستخبية.</p>
+<p class="story-p">صوت منخفض خرج منه:</p>
+<p class="story-p">“أنت متأخر.”</p>
+<p class="story-p">آدم شد نفسه بصعوبة.</p>
+<p class="story-p">“فين ليلى؟”</p>
+<p class="story-p">الشخص سكت ثانيتين.</p>
+<p class="story-p">وبعدين قال:</p>
+<p class="story-p">“لو كنت عايز تنقذها… يبقى لازم تعرف الحقيقة الأول.”</p>
+<p class="story-p">خطوة واحدة للأمام.</p>
+<p class="story-p">نور الشاشة لمس جزء صغير من وشه.</p>
+<p class="story-p">وآدم حس قلبه وقف.</p>
+<p class="story-p">لأنه كان شايف وشه هو.</p>
+<p class="story-p">نفس الملامح.</p>
+<p class="story-p">نفس العينين.</p>
+<p class="story-p">نفس الندبة الصغيرة جنب الحاجب.</p>
+<p class="story-p">الشخص ابتسم ابتسامة خفيفة مرعبة.</p>
+<p class="story-p">وقال:</p>
+<p class="story-p">“إنت فعلًا فاكر إنك أول ShadowX؟”</p>
+<p class="story-p">##</p>
+<h2 class="chapter-title"><strong>الفصل الثاني — النسخة المنسية</strong></h2>
+<h3 class="part-title">الجزء اول</h3>
+<p class="story-p">آدم رجع خطوة لورا بعنف لدرجة إن ضهره خبط في المكتب المعدني.</p>
+<p class="story-p">عقله رفض يستوعب اللي شايفه.</p>
+<p class="story-p">نفس الوش.</p>
+<p class="story-p">نفس الصوت تقريبًا.</p>
+<p class="story-p">حتى الطريقة الباردة في الكلام كانت شبهه.</p>
+<p class="story-p">الشخص اللي واقف قدامه رفع إيده ببطء وشال الهود عن راسه بالكامل.</p>
+<p class="story-p">الإضاءة الضعيفة كشفت تفاصيل أكتر…</p>
+<p class="story-p">ندبة صغيرة تحت العين الشمال.</p>
+<p class="story-p">ساعة سوداء قديمة.</p>
+<p class="story-p">وخاتم فضي محفور عليه رمز غريب:</p>
+<p class="system-msg"><span class="sys-inner">∴</span></p>
+<p class="story-p">آدم بلع ريقه بصعوبة.</p>
+<p class="story-p">“إنت… مين؟”</p>
+<p class="story-p">الرجل ابتسم ابتسامة باهتة.</p>
+<p class="story-p">“السؤال الحقيقي… إنت مين؟”</p>
+<p class="story-p">في نفس اللحظة…</p>
+<p class="story-p">على بعد كيلومترات، كانت ليلى لسه مستخبية في المبنى بتاعها.</p>
+<p class="story-p">الهدوء برا الأوضة اختفى.</p>
+<p class="story-p">حل مكانه صوت جر رجل معدني على الأرض.</p>
+<p class="story-p">الصوت كان بطيء… متعمد.</p>
+<p class="story-p">كأن الشخص اللي برا عارف إنها سامعة، وعايزها تخاف.</p>
+<p class="story-p">إيد ليلى شدت الفلاشة الصغيرة بقوة.</p>
+<p class="story-p">كانت حاسة إن كل حاجة وصلت للنهاية.</p>
+<p class="story-p">لكن عقلها كان بيرفض يستسلم.</p>
+<p class="story-p">فتحت موبايلها بسرعة، من غير صوت، وكتبت رسالة مشفرة قصيرة جدًا.</p>
+<p class="story-p">اترسلت لشخص واحد بس.</p>
+<p class="story-p">آدم.</p>
+<p class="story-p">أو… الشخص اللي كانت فاكرة إنه آدم.</p>
+<p class="story-p">رجع آدم يبص للرجل قدامه.</p>
+<p class="story-p">“إنت بتراقبني من إمتى؟”</p>
+<p class="story-p">الرجل ضحك ضحكة قصيرة.</p>
+<p class="story-p">“من قبل ما تتولد شخصية ShadowX أصلًا.”</p>
+<p class="story-p">“ده مستحيل.”</p>
+<p class="story-p">“المستحيل؟”</p>
+<p class="story-p">ابتسم.</p>
+<p class="story-p">“أنت لسه ما شفتش حاجة.”</p>
+<p class="story-p">الرجل اتحرك ناحية الكمبيوتر وضغط زرار.</p>
+<p class="story-p">الشاشة اتغيرت فورًا.</p>
+<p class="story-p">ملفات.</p>
+<p class="story-p">صور.</p>
+<p class="story-p">تقارير.</p>
+<p class="story-p">واسم واحد متكرر في كل سطر تقريبًا:</p>
+<p class="system-msg"><span class="sys-inner">PROJECT ECHO</span></p>
+<p class="story-p">آدم قرب بعينه للشاشة.</p>
+<p class="story-p">كل ملف كان عليه تاريخ.</p>
+<p class="story-p">لكن التواريخ رجعته سنين لورا… أكتر مما توقع.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">وقت ما كان طفل أصلًا.</p>
+<p class="story-p">“إيه ده؟”</p>
+<p class="story-p">الرجل رد بهدوء:</p>
+<p class="story-p">“تجربة.”</p>
+<p class="story-p">“تقصد إيه؟”</p>
+<p class="story-p">“تقصد إنك كنت تحت المراقبة طول عمرك.”</p>
+<p class="story-p">آدم حس بدوخة خفيفة.</p>
+<p class="story-p">الرجل كمل:</p>
+<p class="story-p">“Black Veil ما بيصنعوش هاكرز… هم بيصنعوا عقول.”</p>
+<p class="story-p">لقطة سريعة مرت في دماغ آدم.</p>
+<p class="story-p">أول مرة لمس كمبيوتر.</p>
+<p class="story-p">أول مرة فهم برمجة لوحده بسرعة غريبة.</p>
+<p class="story-p">أول مرة قدر يخترق نظام مدرسته وهو عنده 14 سنة بدون ما حد يعلمه.</p>
+<p class="story-p">حاجات كان فاكرها موهبة.</p>
+<p class="story-p">لكن فجأة…</p>
+<p class="story-p">بدأ يشوفها بشكل مختلف.</p>
+<p class="story-p">“ليه أنا؟”</p>
+<p class="story-p">الرجل بصله مباشرة.</p>
+<p class="story-p">“لأنك نجحت.”</p>
+<p class="story-p">“نجحت في إيه؟”</p>
+<p class="story-p">“إنك تبقى النسخة الوحيدة اللي قدرت تكسر الحدود.”</p>
+<p class="story-p">“نسخة؟”</p>
+<p class="story-p">سكت الرجل ثواني.</p>
+<p class="story-p">وبعدين قال الجملة اللي قلبت كل حاجة:</p>
+<p class="story-p">“كان فيه قبلك 12.”</p>
+<p class="story-p">الصمت نزل تقيل على الأوضة.</p>
+<p class="story-p">آدم حس إن أنفاسه بقت أبطأ.</p>
+<p class="story-p">“إنت مجنون.”</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">الرجل قرب أكتر.</p>
+<p class="story-p">“أنا رقم 11.”</p>
+<p class="story-p">في نفس اللحظة…</p>
+<p class="story-p">وصله إشعار صغير على شاشة الكمبيوتر.</p>
+<p class="story-p">رسالة جديدة.</p>
+<p class="system-msg"><span class="sys-inner">من NullByte.</span></p>
+<p class="story-p">آدم خطف الماوس بسرعة.</p>
+<p class="story-p">فتح الرسالة.</p>
+<p class="story-p">لكنها ما كانتش نص.</p>
+<p class="story-p">كانت صورة.</p>
+<p class="story-p">صورة مشوشة جدًا…</p>
+<p class="story-p">لكن بعد ثانيتين فهم.</p>
+<p class="story-p">ليلى.</p>
+<p class="story-p">مربوطة على كرسي.</p>
+<p class="story-p">ووراها نفس الرمز:</p>
+<p class="system-msg"><span class="sys-inner">∴</span></p>
+<p class="story-p">وتحت الصورة سطر واحد بس:</p>
+<p class="story-p">“عندك ساعة واحدة.”</p>
+<p class="story-p">آدم لف بسرعة ناحية الرجل.</p>
+<p class="story-p">“لو لمستها—”</p>
+<p class="story-p">“اهدأ.”</p>
+<p class="story-p">الرجل قاطعه بهدوء غريب.</p>
+<p class="story-p">“لو كانوا عايزين يقتلوها… كانت ماتت بالفعل.”</p>
+<p class="story-p">“يبقى هم عايزين إيه؟”</p>
+<p class="story-p">الرجل بص للشاشة للحظة طويلة.</p>
+<p class="story-p">وبعدين قال:</p>
+<p class="story-p">“عايزينك ترجع.”</p>
+<p class="story-p">“أرجع لفين؟”</p>
+<p class="story-p">“للمكان اللي بدأت فيه.”</p>
+<p class="story-p">الأنوار كلها طفت فجأة.</p>
+<p class="story-p">الأوضة غرقت في سواد كامل.</p>
+<p class="story-p">ثانية.</p>
+<p class="story-p">اتنين.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">كل الشاشات اشتغلت مرة واحدة.</p>
+<p class="story-p">مئات الصور ظهرت مع بعض.</p>
+<p class="story-p">وجوه ناس.</p>
+<p class="story-p">مكالمات.</p>
+<p class="story-p">كاميرات مراقبة.</p>
+<p class="story-p">ملفات سرية.</p>
+<p class="story-p">وسط كل الفوضى دي…</p>
+<p class="story-p">ظهر فيديو واحد تلقائي.</p>
+<p class="story-p">آدم صغير.</p>
+<p class="story-p">عمره يمكن 9 سنين.</p>
+<p class="story-p">قاعد في أوضة بيضا.</p>
+<p class="story-p">قدامه شاشة.</p>
+<p class="story-p">وصوت من بعيد بيقوله:</p>
+<p class="story-p">“جرّب تحل اللغز ده.”</p>
+<p class="story-p">الطفل الصغير كتب كود بسرعة مرعبة.</p>
+<p class="story-p">الصوت رجع تاني:</p>
+<p class="story-p">“ممتاز يا Subject 13.”</p>
+<p class="story-p">آدم حس الدم انسحب من وشه.</p>
+<p class="system-msg"><span class="sys-inner">Subject 13.</span></p>
+<p class="story-p">هو.</p>
+<p class="story-p">“هما ربّوك.”</p>
+<p class="story-p">الرجل قالها بهدوء.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">“هما اختاروك.”</p>
+<p class="story-p">“أنت كداب.”</p>
+<p class="story-p">الرجل مد إيده ناحية الشاشة.</p>
+<p class="story-p">وقف الفيديو عند لقطة معينة.</p>
+<p class="story-p">باب الأوضة البيضاء كان ظاهر في الخلفية.</p>
+<p class="story-p">وفي انعكاس الزجاج…</p>
+<p class="story-p">كانت واقفة طفلة صغيرة.</p>
+<p class="story-p">بتبص على آدم الصغير.</p>
+<p class="story-p">ليلى.</p>
+<p class="story-p">آدم اتجمد.</p>
+<p class="story-p">“مستحيل…”</p>
+<p class="story-p">“إنتوا الاتنين كنتم جزء من المشروع.”</p>
+<p class="story-p">الرجل أخد نفس طويل.</p>
+<p class="story-p">“بس ليلى هربت بدري.”</p>
+<p class="story-p">“وأنا؟”</p>
+<p class="story-p">الرجل بصله بحزن لأول مرة.</p>
+<p class="story-p">“إنت… ما خرجتش بالكامل أبدًا.”</p>
+<p class="story-p">رن صوت إنذار فجأة في المبنى كله.</p>
+<p class="story-p">أحمر.</p>
+<p class="story-p">حاد.</p>
+<p class="story-p">الشاشات قلبت لتحذير واحد ضخم:</p>
+<p class="system-msg"><span class="sys-inner">INTRUDER DETECTED</span></p>
+<p class="story-p">الرجل رفع عينه بسرعة.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">“وصلوا أسرع مما توقعت.”</p>
+<p class="story-p">صوت خطوات بدأ يملأ الممرات برا.</p>
+<p class="story-p">لكن المرة دي مختلفة.</p>
+<p class="story-p">منظمة.</p>
+<p class="story-p">تقيلة.</p>
+<p class="story-p">عسكرية.</p>
+<p class="story-p">الرجل رجع خطوة لورا.</p>
+<p class="story-p">“اسمعني كويس يا آدم… لو مسكوك، هيمسحوا كل حاجة جواك.”</p>
+<p class="story-p">“تقصد إيه؟”</p>
+<p class="story-p">“ذكرياتك… شخصيتك… حياتك كلها.”</p>
+<p class="story-p">الخطوات قربت أكتر.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">صوت معدني جه من السماعات:</p>
+<p class="system-msg"><span class="sys-inner">“Subject 13 located.”</span></p>
+<p class="story-p">الرجل بص لآدم آخر مرة.</p>
+<p class="story-p">ومدله مسدس صغير أسود.</p>
+<p class="story-p">آدم بصله بدهشة.</p>
+<p class="story-p">“أنا مش هقتل حد.”</p>
+<p class="story-p">الرجل هز راسه.</p>
+<p class="story-p">“المسدس ده مش للقتل.”</p>
+<p class="story-p">“أمال لإيه؟”</p>
+<p class="story-p">ابتسامة خفيفة ظهرت على وشه.</p>
+<p class="story-p">“ده المفتاح الوحيد اللي يقدر يفتح باب الخروج.”</p>
+<p class="story-p">وفي اللحظة اللي آدم أخد فيها المسدس…</p>
+<p class="story-p">الباب انفجر.</p>
+<h3 class="part-title">الجزء الثاني</h3>
+<p class="story-p">انفجار الباب هز الأوضة كلها.</p>
+<p class="story-p">شظايا الخشب والحديد اتطايرت في الهوا، ونور أبيض قوي ضرب عيون آدم للحظة.</p>
+<p class="story-p">صوت خشن طلع من برا:</p>
+<p class="story-p">“ثبّت الهدف!”</p>
+<p class="story-p">ثلاث أشخاص دخلوا بسرعة منظمة بشكل مرعب.</p>
+<p class="story-p">بدل سودا بالكامل.</p>
+<p class="story-p">خوذات من غير أي شعار.</p>
+<p class="story-p">وعدسات حمرا بتلمع مكان العين.</p>
+<p class="story-p">الأسلحة اللي في إيديهم ما كانتش شبه أي حاجة آدم شافها قبل كده… مفيش صوت، مفيش ليزر، مجرد هدوء مرعب.</p>
+<p class="story-p">الرجل اللي شبهه شدّه بعنف ناحية الأرض قبل ما طلقة صامتة تخترق الحيطة وراهم.</p>
+<p class="story-p">“ما تبصلهمش في العين مباشرة!”</p>
+<p class="story-p">آدم صرخ:</p>
+<p class="story-p">“إيه ده أصلًا؟!”</p>
+<p class="story-p">“وحدة الاسترجاع.”</p>
+<p class="story-p">“استرجاع إيه؟!”</p>
+<p class="story-p">الرجل بصله بسرعة، ونبرة صوته اتغيرت لأول مرة:</p>
+<p class="story-p">“استرجاعك إنت.”</p>
+<p class="story-p">أحد الجنود رفع إيده.</p>
+<p class="story-p">الجميع وقف فجأة.</p>
+<p class="story-p">سكون كامل.</p>
+<p class="story-p">وبعدين طلع صوت إلكتروني من الخوذة:</p>
+<p class="system-msg"><span class="sys-inner">“Subject 11 confirmed.</span></p>
+<p class="system-msg"><span class="sys-inner">Subject 13 alive.</span></p>
+<p class="system-msg"><span class="sys-inner">Permission to reset?”</span></p>
+<p class="story-p">الصمت اللي بعد الجملة كان أبرد من الرصاص.</p>
+<p class="story-p">آدم بص للرجل.</p>
+<p class="story-p">“ريست…؟”</p>
+<p class="story-p">الرجل ابتسم ابتسامة حزينة.</p>
+<p class="story-p">“قولتلك… هم ما بيقتلوش الناس المهمة.”</p>
+<p class="story-p">الجندي خطوة لقدام.</p>
+<p class="story-p">“سلّم نفسك يا Subject 13.”</p>
+<p class="story-p">آدم مسك المسدس الأسود بإيده المرتعشة.</p>
+<p class="story-p">“ولو رفضت؟”</p>
+<p class="story-p">الجندي رد فورًا:</p>
+<p class="story-p">“سيتم مسح الهوية الحالية.”</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">الرجل اللي شبهه رمى قنبلة صغيرة ناحية الأرض.</p>
+<p class="story-p">دخان أسود انفجر في الأوضة.</p>
+<p class="story-p">صرخ:</p>
+<p class="story-p">“اجري!”</p>
+<p class="story-p">الممرات القديمة بقت متاهة من الضباب والإنذارات الحمراء.</p>
+<p class="story-p">آدم كان بيجري بكل قوته وراه، وأنفاسه بتتحول لنار في صدره.</p>
+<p class="story-p">رصاص صامت بيخبط في الحيطان حواليهم.</p>
+<p class="story-p">شرارات.</p>
+<p class="story-p">زجاج بيتكسر.</p>
+<p class="story-p">وصوت الإنذار شغال بلا توقف:</p>
+<p class="system-msg"><span class="sys-inner">WARNING</span></p>
+<p class="system-msg"><span class="sys-inner">SECURITY BREACH</span></p>
+<p class="story-p">لفوا عند ممر ضيق.</p>
+<p class="story-p">الرجل ضغط على باب حديدي قديم.</p>
+<p class="story-p">ما فتحش.</p>
+<p class="story-p">“لا لا لا…”</p>
+<p class="story-p">آدم صرخ:</p>
+<p class="story-p">“دلوقتي وقت panic؟!”</p>
+<p class="story-p">الرجل خبط على لوحة جانبية بإيده.</p>
+<p class="story-p">اللوحة نورت أزرق.</p>
+<p class="story-p">وبعدين ظهر سطر:</p>
+<p class="system-msg"><span class="sys-inner">DNA MATCH REQUIRED</span></p>
+<p class="story-p">الرجل بص لآدم.</p>
+<p class="story-p">“حط إيدك.”</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">“بسرعة!”</p>
+<p class="story-p">آدم حط إيده على اللوحة.</p>
+<p class="story-p">ثانية.</p>
+<p class="story-p">اتنين.</p>
+<p class="story-p">الباب اتفتح فجأة بصوت معدني ضخم.</p>
+<p class="story-p">دخلوا بسرعة وقفلوه وراهم.</p>
+<p class="story-p">الهدوء رجع فجأة.</p>
+<p class="story-p">هدوء خانق.</p>
+<p class="story-p">المكان الجديد كان مختلف تمامًا عن المبنى المهجور.</p>
+<p class="story-p">نظيف بشكل مخيف.</p>
+<p class="story-p">حائط أبيض.</p>
+<p class="story-p">إضاءة بيضا ناعمة.</p>
+<p class="story-p">وممر طويل جدًا كأنه معمل تحت الأرض.</p>
+<p class="story-p">آدم بص حواليه بصدمة.</p>
+<p class="story-p">“إحنا فين؟”</p>
+<p class="story-p">الرجل رد وهو بيحاول ياخد نفسه:</p>
+<p class="story-p">“تحت القاهرة.”</p>
+<p class="story-p">“تحت القاهرة إيه؟!”</p>
+<p class="story-p">“أول مقر لـ Project Echo.”</p>
+<p class="story-p">آدم حس إن رجليه بطلت تتحرك.</p>
+<p class="story-p">Cyber الحيطان كانت فيه صور.</p>
+<p class="story-p">عشرات الصور.</p>
+<p class="story-p">كلها لأطفال.</p>
+<p class="story-p">أعمار مختلفة.</p>
+<p class="story-p">بعض الصور متشطب عليها بخط أحمر.</p>
+<p class="story-p">وبعضها مكتوب تحته:</p>
+<p class="system-msg"><span class="sys-inner">FAILED</span></p>
+<p class="story-p">لحد ما وصل لصورة مألوفة.</p>
+<p class="story-p">صورته هو.</p>
+<p class="story-p">وعليها:</p>
+<p class="system-msg"><span class="sys-inner">SUBJECT 13 — STABLE</span></p>
+<p class="story-p">وجنبها صورة ليلى.</p>
+<p class="system-msg"><span class="sys-inner">SUBJECT 07 — ESCAPED</span></p>
+<p class="story-p">“ليه رقمها أقل مني؟”</p>
+<p class="story-p">الرجل بص للصورة لحظة طويلة.</p>
+<p class="story-p">“لأنها كانت هنا قبلك.”</p>
+<p class="story-p">“يعني إيه؟”</p>
+<p class="story-p">“يعني ليلى قضت سنين جوه المكان ده.”</p>
+<p class="story-p">آدم حس بغصة في صدره.</p>
+<p class="story-p">كل مرة كانت ليلى تتجنب الكلام عن طفولتها… عن أهلها… عن حياتها القديمة…</p>
+<p class="story-p">كان فيه سبب.</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">صوت خفيف طلع من آخر الممر.</p>
+<p class="story-p">صوت خطوات.</p>
+<p class="story-p">لكن مش خطوات الجنود الثقيلة.</p>
+<p class="story-p">أخف.</p>
+<p class="story-p">أبطأ.</p>
+<p class="story-p">الرجل اتشد جسمه فورًا.</p>
+<p class="story-p">“مستحيل…”</p>
+<p class="story-p">من الضلمة…</p>
+<p class="story-p">طلعت بنت.</p>
+<p class="story-p">لابسة هودي رمادي واسع.</p>
+<p class="story-p">شعرها الأسود نازل على وشها جزئيًا.</p>
+<p class="story-p">لكن آدم عرفها فورًا.</p>
+<p class="story-p">“ليلى!”</p>
+<p class="story-p">جري ناحيتها فورًا.</p>
+<p class="story-p">لكن قبل ما يوصل…</p>
+<p class="story-p">الرجل صرخ بأعلى صوته:</p>
+<p class="story-p">“استنى!”</p>
+<p class="story-p">متأخر.</p>
+<p class="story-p">ليلى رفعت وشها ببطء.</p>
+<p class="story-p">وعيونها…</p>
+<p class="story-p">ما كانتش طبيعية.</p>
+<p class="story-p">الحدقة شبه مختفية.</p>
+<p class="story-p">وفيه لمعة بيضا غريبة جواها.</p>
+<p class="story-p">ابتسمت ببطء.</p>
+<p class="story-p">ابتسامة مش بتاعتها.</p>
+<p class="story-p">وبصوت هادي جدًا قالت:</p>
+<p class="story-p">“أخيرًا رجعت البيت يا آدم.”</p>
+<p class="story-p">آدم وقف مكانه.</p>
+<p class="story-p">“ليلى…؟”</p>
+<p class="story-p">هي ميلت راسها سنة صغيرة.</p>
+<p class="story-p">“NullByte لم تعد موجودة.”</p>
+<p class="story-p">الهواء نفسه حسه تقيل.</p>
+<p class="story-p">الرجل همس:</p>
+<p class="story-p">“لحقوا يوصلولها…”</p>
+<p class="story-p">آدم قرب خطوة.</p>
+<p class="story-p">“إنتِ فاكراني، صح؟”</p>
+<p class="story-p">ليلى سكتت ثواني طويلة.</p>
+<p class="story-p">ثواني كانت كأنها ساعات.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">دمعة نزلت من عينها فجأة.</p>
+<p class="story-p">لكن ابتسامتها ما اختفتش.</p>
+<p class="story-p">وده كان أسوأ شيء شافه.</p>
+<p class="story-p">“اهرب…”</p>
+<p class="story-p">قالتها بصوت ضعيف جدًا.</p>
+<p class="story-p">ثم فجأة مسكت راسها بعنف.</p>
+<p class="story-p">صرخة طلعت منها خلت آدم يتجمد.</p>
+<p class="story-p">الشاشات على الحيطان كلها اشتغلت مرة واحدة.</p>
+<p class="story-p">ونفس الرمز ظهر في كل مكان:</p>
+<p class="system-msg"><span class="sys-inner">∴</span></p>
+<p class="story-p">وصوت آلي ملأ المكان:</p>
+<p class="system-msg"><span class="sys-inner">“Protocol ECHO activated.”</span></p>
+<p class="story-p">الرجل جذب آدم لورا بعنف.</p>
+<p class="story-p">“إحنا اتكشفنا.”</p>
+<p class="story-p">لكن قبل ما يتحركوا…</p>
+<p class="story-p">ليلى رفعت إيدها ببطء ناحية آدم.</p>
+<p class="story-p">والمسدس الأسود اللي كان ماسكه…</p>
+<p class="story-p">بدأ يسخن بشكل مرعب.</p>
+<p class="story-p">الرجل بصله بصدمة حقيقية لأول مرة.</p>
+<p class="story-p">“ارميه حالًا!”</p>
+<p class="story-p">“ليه؟!”</p>
+<p class="story-p">“لأن ده مش سلاح…”</p>
+<p class="story-p">نور أبيض بدأ يخرج من الخطوط المعدنية في المسدس.</p>
+<p class="story-p">والالصوت الآلي قال:</p>
+<p class="system-msg"><span class="sys-inner">“Memory Gate unlocked.”</span></p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">كل ذكريات آدم بدأت ترجع مرة واحدة.</p>
+<h2 class="chapter-title">الفصل الثالث — بوابة الذاكرة</h2>
+<h3 class="part-title">الجزء الاول</h3>
+<p class="story-p">الألم ضرب رأس آدم بعنف.</p>
+<p class="story-p">وقع على ركبته وهو ماسك دماغه بإيده الاتنين، وأنفاسه اتقطعت كأنه بيغرق.</p>
+<p class="story-p">مشاهد بدأت تنفجر جواه بسرعة مرعبة.</p>
+<p class="story-p">أوضة بيضا.</p>
+<p class="story-p">أسلاك.</p>
+<p class="story-p">أطفال قاعدين قدام شاشات.</p>
+<p class="story-p">أصوات دكاترة.</p>
+<p class="story-p">اختبارات.</p>
+<p class="story-p">صرخات.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">ليلى الصغيرة.</p>
+<p class="story-p">قاعدة لوحدها في ركن الأوضة، ضامة رجليها لصدرها، وعينيها مليانة خوف.</p>
+<p class="system-msg"><span class="sys-inner">“Subject 13 responding.”</span></p>
+<p class="story-p">الصوت كان واضح جوه دماغه.</p>
+<p class="story-p">“الاستجابة العصبية أعلى من المتوقع.”</p>
+<p class="story-p">“اربطوا الذاكرة بالمحفزات الرقمية.”</p>
+<p class="story-p">“ابدأوا المرحلة الثانية.”</p>
+<p class="story-p">آدم صرخ وهو بيضغط على رأسه أكتر.</p>
+<p class="story-p">الذكريات ما كانتش مجرد صور…</p>
+<p class="story-p">كانت حقيقية.</p>
+<p class="story-p">حاسس بحرارة المكان.</p>
+<p class="story-p">ريحة المعقمات.</p>
+<p class="story-p">برودة المعدن in إيده وهو طفل.</p>
+<p class="story-p">كل حاجة.</p>
+<p class="story-p">فتح عينه بالعافية.</p>
+<p class="story-p">المعمل حواليه بدأ يترنح.</p>
+<p class="story-p">الإضاءة بتومض.</p>
+<p class="story-p">الإنذار شغال.</p>
+<p class="story-p">لكن وسط كل ده…</p>
+<p class="story-p">شاف حاجة عمره ما افتكرها قبل كده.</p>
+<p class="story-p">هو وليلى.</p>
+<p class="story-p">أطفال.</p>
+<p class="story-p">قاعدين جنب بعض في نفس الأوضة البيضاء.</p>
+<p class="story-p">ليلى كانت بتبصله بخوف.</p>
+<p class="story-p">“إحنا هنفضل هنا كتير؟”</p>
+<p class="story-p">الطفل آدم رد وهو بيحاول يبقى قوي:</p>
+<p class="story-p">“لا… أنا هطلعنا.”</p>
+<p class="story-p">الذكرى اختفت بعنف.</p>
+<p class="story-p">رجع للواقع وهو بيشهق.</p>
+<p class="story-p">ليلى كانت واقفة قدامه، جسمها بيترعش كأنها بتحارب حاجة جواها.</p>
+<p class="story-p">الرجل رقم 11 شد آدم بسرعة لورا.</p>
+<p class="story-p">“بص بعيد عنها!”</p>
+<p class="story-p">“دي ليلى!”</p>
+<p class="story-p">“دي النسخة اللي هم صنعوها منها!”</p>
+<p class="story-p">لكن آدم ما سمعش.</p>
+<p class="story-p">قرب خطوة.</p>
+<p class="story-p">“ليلى… فاكرة الكلام ده؟”</p>
+<p class="story-p">هي رفعت عينيها ببطء.</p>
+<p class="story-p">للحظة…</p>
+<p class="story-p">اللمعة البيضاء اختفت.</p>
+<p class="story-p">ورجعت عينيها الطبيعية.</p>
+<p class="story-p">“آدم…”</p>
+<p class="story-p">صوتها كان مكسور.</p>
+<p class="story-p">“ما كانش لازم ترجع.”</p>
+<p class="story-p">فجأة جسمها اتشنج بعنف.</p>
+<p class="story-p">إيدها طلعت ماسكة رقبتها كأنها بتختنق.</p>
+<p class="story-p">الصوت الآلي رجع يشتغل:</p>
+<p class="system-msg"><span class="sys-inner">“Identity conflict detected.”</span></p>
+<p class="story-p">الحيطان نفسها بدأت تهتز.</p>
+<p class="story-p">الشاشات تقلب بين صور قديمة بسرعة:</p>
+<p class="story-p">أطفال.</p>
+<p class="story-p">تجارب.</p>
+<p class="story-p">وجوه باكية.</p>
+<p class="story-p">تقارير مكتوب عليها:</p>
+<p class="system-msg"><span class="sys-inner">MEMORY OVERWRITE SUCCESSFUL</span></p>
+<p class="story-p">وفي ملف واحد مختلف…</p>
+<p class="story-p">ملف آدم.</p>
+<p class="story-p">عليه ختم أحمر:</p>
+<p class="system-msg"><span class="sys-inner">FAILED</span></p>
+<p class="story-p">الرجل رقم 11 بص للشاشة بصدمة.</p>
+<p class="story-p">“لهذا السبب…”</p>
+<p class="story-p">آدم بصله وهو لسه بيتنفس بصعوبة.</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">“هم ما قدروش يمسحوك بالكامل.”</p>
+<p class="story-p">“تقصد إيه؟”</p>
+<p class="story-p">“تقصد إن شخصيتك الحقيقية لسه موجودة… مختفية تحت البرمجة.”</p>
+<p class="story-p">الإنذارات زادت.</p>
+<p class="story-p">الأرض اهتزت أكتر.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">باب ضخم في آخر المعمل بدأ يفتح ببطء.</p>
+<p class="story-p">صوت معدني عميق ملأ المكان.</p>
+<p class="story-p">من الضلمة طلع شخص واحد.</p>
+<p class="story-p">بدلة سودا أنيقة.</p>
+<p class="story-p">شعر أبيض بالكامل.</p>
+<p class="story-p">وعينين هاديتين بشكل مرعب.</p>
+<p class="story-p">كل الجنود اللي دخلوا وراه وقفوا فورًا.</p>
+<p class="story-p">كأن وجوده لوحده كفاية.</p>
+<p class="story-p">الرجل الأبيض بص مباشرة ناحية آدم.</p>
+<p class="story-p">وابتسم.</p>
+<p class="story-p">“كبرت أسرع مما توقعت يا Subject 13.”</p>
+<p class="story-p">آدم حس جسمه تجمد.</p>
+<p class="story-p">“إنت مين؟”</p>
+<p class="story-p">الرجل مشي ببطء وسط الضوء الأبيض.</p>
+<p class="story-p">“أنا الشخص اللي صنعك.”</p>
+<p class="story-p">ليلى فجأة صرخت:</p>
+<p class="story-p">“لا تسمع كلامه!”</p>
+<p class="story-p">لكن الرجل مجرد رفع صباعه.</p>
+<p class="story-p">ليلى وقعت على الأرض فورًا وهي تصرخ من الألم.</p>
+<p class="story-p">آدم اندفع ناحيتها بغضب.</p>
+<p class="story-p">“إنت عملتلها إيه؟!”</p>
+<p class="story-p">“هدّيتها فقط.”</p>
+<p class="story-p">الهدوء في صوته كان أبشع من الصراخ.</p>
+<p class="story-p">الرجل الأبيض وقف قدام آدم مباشرة.</p>
+<p class="story-p">قريب جدًا.</p>
+<p class="story-p">“أنت تعرف ليه اخترناك؟”</p>
+<p class="story-p">آدم كان بيحاول يمسك غضبه.</p>
+<p class="story-p">“أنا مش لعبة عندكم.”</p>
+<p class="story-p">“بالعكس.”</p>
+<p class="story-p">الرجل ابتسم ابتسامة صغيرة.</p>
+<p class="story-p">“أنت أهم مشروع في تاريخنا.”</p>
+<p class="story-p">رفع جهاز صغير من جيبه.</p>
+<p class="story-p">ضغط زر.</p>
+<p class="story-p">فجأة الحيطان اتحولت لشاشات عملاقة.</p>
+<p class="story-p">وظهر العالم كله.</p>
+<p class="story-p">مطارات.</p>
+<p class="story-p">بنوك.</p>
+<p class="story-p">أقمار صناعية.</p>
+<p class="story-p">شبكات كهرباء.</p>
+<p class="story-p">كاميرات مدن كاملة.</p>
+<p class="story-p">الرجل قال بهدوء:</p>
+<p class="story-p">“العالم الحديث قائم على البيانات.”</p>
+<p class="story-p">صورة تانية ظهرت.</p>
+<p class="story-p">حروب.</p>
+<p class="story-p">انهيارات.</p>
+<p class="story-p">اختراقات.</p>
+<p class="story-p">“ومن يتحكم في البيانات… يتحكم في العالم.”</p>
+<p class="story-p">آدم بص للشاشات، لكن حاجة واحدة شدت انتباهه.</p>
+<p class="story-p">كل الأنظمة دي…</p>
+<p class="story-p">كان متوصل ببعضه عن طريق رمز واحد فقط:</p>
+<p class="system-msg"><span class="sys-inner">ECHO</span></p>
+<p class="story-p">الرجل لاحظ نظرته.</p>
+<p class="story-p">“مشروع Echo لم يكن مجرد برنامج مراقبة.”</p>
+<p class="story-p">قرب أكتر.</p>
+<p class="story-p">“كان محاولة لصناعة عقل يستطيع فهم العالم بالكامل.”</p>
+<p class="story-p">“وليه أنا؟”</p>
+<p class="story-p">الرجل ابتسم.</p>
+<p class="story-p">“لأنك الوحيد الذي نجح.”</p>
+<p class="story-p">صمت.</p>
+<p class="story-p">تقيل.</p>
+<p class="story-p">مخيف.</p>
+<p class="story-p">ثم قال الجملة اللي قلبت كل حاجة:</p>
+<p class="story-p">“لكن المشكلة أنك بدأت تشعر.”</p>
+<p class="story-p">آدم حس قشعريرة في جسمه.</p>
+<p class="story-p">الرجل كمل:</p>
+<p class="story-p">“كنت مثاليًا… حتى قابلت Subject 07.”</p>
+<p class="story-p">بص ناحية ليلى.</p>
+<p class="story-p">“هي علمتك شيئًا لم يكن يجب أن تتعلمه.”</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">الرجل رد بدون تردد:</p>
+<p class="story-p">“الإنسانية.”</p>
+<p class="story-p">ليلى كانت بتحاول تقوم بالعافية.</p>
+<p class="story-p">“آدم… متصدقوش…”</p>
+<p class="story-p">الرجل الأبيض تنهد.</p>
+<p class="story-p">“مازلتِ تقاومين البرمجة… مثير للإعجاب.”</p>
+<p class="story-p">وبعدين بص لآدم.</p>
+<p class="story-p">“أمامك اختيار.”</p>
+<p class="story-p">لوحة رقمية ظهرت في الهوا قدامه.</p>
+<p class="story-p">خيارين فقط.</p>
+<p class="system-msg"><span class="sys-inner">RETURN</span></p>
+<p class="system-msg"><span class="sys-inner">ERASE</span></p>
+<p class="story-p">“إما تعود معنا… وتُنقذ الفتاة.”</p>
+<p class="story-p">“أو…”</p>
+<p class="story-p">الشاشات كلها جابت صورة لقلب ليلى ومؤشرات حياتها.</p>
+<p class="story-p">بدأت تنخفض ببطء.</p>
+<p class="story-p">“تخسرها إلى الأبد.”</p>
+<p class="story-p">آدم بص لليلى.</p>
+<p class="story-p">ثم للرجل الأبيض.</p>
+<p class="story-p">ثم للمسدس الأسود اللي لسه بينور في إيده.</p>
+<p class="story-p">ولأول مرة…</p>
+<p class="story-p">سمع صوت مختلف جواه.</p>
+<p class="story-p">صوته الحقيقي.</p>
+<p class="story-p">صوت الطفل اللي وعد ليلى زمان:</p>
+<p class="story-p">“أنا هطلعنا.”</p>
+<p class="story-p">رفع عينه ببطء.</p>
+<p class="story-p">والابتسامة اختفت من وش الرجل الأبيض.</p>
+<p class="story-p">لأن آدم أخيرًا عرف هو مين.</p>
+<h3 class="part-title">الجزء التاني</h3>
+<p class="story-p">الصمت اللي نزل بعد آخر جملة كان أثقل من الإنذارات نفسها.</p>
+<p class="story-p">آدم وقف ثابت.</p>
+<p class="story-p">لكن لأول مرة من بداية الليلة… عينيه ما كانوش تايهين.</p>
+<p class="story-p">كان فاكر.</p>
+<p class="story-p">مش كل حاجة… لكن كفاية.</p>
+<p class="story-p">كفاية يعرف إن الخوف اللي جواه طول عمره ما كانش طبيعي.</p>
+<p class="story-p">وإن إحساسه الدائم إنه “مراقَب” ما كانش وهم.</p>
+<p class="story-p">الرجل الأبيض لاحظ التغيير فورًا.</p>
+<p class="story-p">الابتسامة الباردة اختفت تدريجيًا.</p>
+<p class="story-p">“أوه…”</p>
+<p class="story-p">قالها بهدوء.</p>
+<p class="story-p">“إذن البوابة فُتحت بالكامل.”</p>
+<p class="story-p">آدم قبض على المسدس الأسود بقوة.</p>
+<p class="story-p">“إيه هو السلاح ده؟”</p>
+<p class="story-p">الرجل رقم 11 رد بسرعة قبل الأبيض ما يتكلم:</p>
+<p class="story-p">“مش سلاح… ده مفتاح تشفير عصبي.”</p>
+<p class="story-p">الرجل الأبيض هز راسه بإعجاب خفيف.</p>
+<p class="story-p">“أحسنت يا Eleven.”</p>
+<p class="story-p">ثم بص لآدم.</p>
+<p class="story-p">“الجهاز ده هو الشيء الوحيد القادر على فتح أو غلق ذاكرة Subjects.”</p>
+<p class="story-p">آدم ضيق عينيه.</p>
+<p class="story-p">“يعني أقدر أرجّع ليلى؟”</p>
+<p class="story-p">ثانية صمت.</p>
+<p class="story-p">ثم الرجل الأبيض قال:</p>
+<p class="story-p">“نظريًا؟ نعم.”</p>
+<p class="story-p">“عمليًا؟”</p>
+<p class="story-p">“قد تموت.”</p>
+<p class="story-p">الكلمة نزلت كأنها سكينة.</p>
+<p class="story-p">آدم بص لليلى.</p>
+<p class="story-p">كانت راكعة على الأرض، نفسها متقطع، وإيديها بتترعش وهي تحاول تتمسك بوعيها.</p>
+<p class="story-p">كل شوية عينيها ترجع طبيعية… ثم تتحول للبياض المخيف تاني.</p>
+<p class="story-p">كأن شخصين بيتخانقوا جواها.</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">الإضاءة كلها انطفأت.</p>
+<p class="story-p">ثانية كاملة من الظلام.</p>
+<p class="story-p">ثم اشتغلت الأنوار الحمراء الاحتياطية.</p>
+<p class="story-p">المعمل اتحول لجحيم أحمر نابض.</p>
+<p class="story-p">وفي نفس اللحظة…</p>
+<p class="story-p">كل الشاشات جابت نفس الصورة:</p>
+<p class="story-p">كاميرات مراقبة من أنحاء القاهرة.</p>
+<p class="story-p">شوارع.</p>
+<p class="story-p">مترو.</p>
+<p class="story-p">مستشفيات.</p>
+<p class="story-p">جامعات.</p>
+<p class="story-p">الرجل الأبيض فتح إيده كأنه بيعرض مدينة كاملة.</p>
+<p class="story-p">“هل تعرف كم شخصًا نراقب الآن؟”</p>
+<p class="story-p">آدم سكت.</p>
+<p class="story-p">“اثنان وثلاثون مليون اتصال حي.”</p>
+<p class="story-p">الشاشات بدأت تتحرك بسرعة.</p>
+<p class="story-p">رسائل.</p>
+<p class="story-p">مكالمات.</p>
+<p class="story-p">بيانات.</p>
+<p class="story-p">صور.</p>
+<p class="story-p">أرقام بطاقات.</p>
+<p class="story-p">الرجل الأبيض كمل بصوت هادي بشكل مرعب:</p>
+<p class="story-p">“العالم كله يترك نفسه مكشوفًا… ونحن فقط ننظر.”</p>
+<p class="story-p">رقم 11 بصق على الأرض بغضب.</p>
+<p class="story-p">“أنتم لا تنظرون… أنتم تتحكمون.”</p>
+<p class="story-p">الرجل الأبيض ابتسم.</p>
+<p class="story-p">“التحكم يمنع الفوضى.”</p>
+<p class="story-p">“أنتم صنعتم الفوضى!”</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">بص له مباشرة.</p>
+<p class="story-p">“نحن صنعنا النظام.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">ليلى صرخت.</p>
+<p class="story-p">صرخة حادة خلت كل الرؤوس تلف ناحيتها.</p>
+<p class="story-p">جسمها اتشنج بعنف.</p>
+<p class="story-p">والشاشات بدأت تومض بسرعة جنونية.</p>
+<p class="story-p">صوت آلي خرج من السماعات:</p>
+<p class="system-msg"><span class="sys-inner">"Subject 07 synchronization unstable."</span></p>
+<p class="story-p">الرجل الأبيض اتغيرت ملامحه لأول مرة.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">قرب منها بسرعة.</p>
+<p class="story-p">لكن ليلى رفعت رأسها ببطء.</p>
+<p class="story-p">وعينيها رجعت طبيعية بالكامل.</p>
+<p class="story-p">بصت لآدم مباشرة.</p>
+<p class="story-p">“دلوقتي…”</p>
+<p class="story-p">صوتها كان ضعيف… لكنه حقيقي.</p>
+<p class="story-p">“دلوقتي افتكرت كل حاجة.”</p>
+<p class="story-p">الهواء نفسه وقف.</p>
+<p class="story-p">الرجل الأبيض قال بحدة:</p>
+<p class="story-p">“أغلِق وعيها فورًا!”</p>
+<p class="story-p">الجنود اتحركوا.</p>
+<p class="story-p">لكن قبل ما يوصلوا…</p>
+<p class="story-p">ليلى مدت إيدها ناحية إحدى الشاشات.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">كل الأنظمة ضربت.</p>
+<p class="story-p">الأنوار انفجرت.</p>
+<p class="story-p">الزجاج اتكسر.</p>
+<p class="story-p">وكل الشاشات اتحولت لنفس الجملة:</p>
+<p class="system-msg"><span class="sys-inner">WE WERE CHILDREN</span></p>
+<p class="story-p">الرسالة اتكررت آلاف المرات.</p>
+<p class="story-p">في كل شاشة.</p>
+<p class="story-p">كل جهاز.</p>
+<p class="story-p">حتى خوذات الجنود.</p>
+<p class="story-p">الرجل الأبيض لأول مرة بان عليه الغضب الحقيقي.</p>
+<p class="story-p">“أوقِفوها!”</p>
+<p class="story-p">لكن ليلى كانت بتتنفس بسرعة وعينيها مليانة دموع.</p>
+<p class="story-p">“كنّا أطفال…”</p>
+<p class="story-p">بصت له مباشرة.</p>
+<p class="story-p">“أنت سرقت حياتنا.”</p>
+<p class="story-p">الرجل الأبيض قرب منها ببطء.</p>
+<p class="story-p">“وأعطيتكم هدفًا.”</p>
+<p class="story-p">“أعطيتنا أقفاص.”</p>
+<p class="story-p">“أعطيتكم القوة.”</p>
+<p class="story-p">ليلى ضحكت ضحكة مكسورة.</p>
+<p class="story-p">“القوة بدون حرية مرض.”</p>
+<p class="story-p">في اللحظة دي…</p>
+<p class="story-p">آدم حس بشيء غريب في المسدس الأسود.</p>
+<p class="story-p">الضوء اللي فيه بدأ ينبض مع نبض قلبه.</p>
+<p class="story-p">رقم 11 شاف ده واتسعت عينه.</p>
+<p class="story-p">“لا يمكن…”</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">“الجهاز اختارك.”</p>
+<p class="story-p">الرجل الأبيض لف بسرعة.</p>
+<p class="story-p">“أبعده عنه!”</p>
+<p class="story-p">لكن متأخر.</p>
+<p class="story-p">المسدس فتح تلقائيًا.</p>
+<p class="story-p">أجزاء معدنية صغيرة اتحركت وخرج منها شعاع أزرق رفيع لمس إيد آدم.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">العالم اختفى.</p>
+<p class="story-p">آدم لقى نفسه واقف في مكان أبيض لا نهائي.</p>
+<p class="story-p">هادئ.</p>
+<p class="story-p">صامت.</p>
+<p class="story-p">مفيش جدران.</p>
+<p class="story-p">مفيش صوت.</p>
+<p class="story-p">بس خطوات خفيفة جاية من بعيد.</p>
+<p class="story-p">لف ببطء.</p>
+<p class="story-p">وشاف نفسه.</p>
+<p class="story-p">لكن مش نسخة كبيرة.</p>
+<p class="story-p">طفل.</p>
+<p class="story-p">عنده حوالي تسع سنين.</p>
+<p class="story-p">لابس هدوم المستشفى البيضاء.</p>
+<p class="story-p">الطفل بصله بخوف.</p>
+<p class="story-p">“إنت اتأخرت.”</p>
+<p class="story-p">آدم قرب منه ببطء.</p>
+<p class="story-p">“إنت… أنا؟”</p>
+<p class="story-p">الطفل هز راسه.</p>
+<p class="story-p">“أنا الجزء اللي حبستوه.”</p>
+<p class="story-p">ذكريات انفجرت حواليهم كأنها شظايا مرايات.</p>
+<p class="story-p">التجارب.</p>
+<p class="story-p">الأوامر.</p>
+<p class="story-p">جلسات غسيل الدماغ.</p>
+<p class="story-p">صوت الرجل الأبيض:</p>
+<p class="story-p">“المشاعر تخلق ضعفًا.”</p>
+<p class="story-p">“أعد كتابة الاستجابة.”</p>
+<p class="story-p">“امسح الرابط بين Subject 07 و13.”</p>
+<p class="story-p">الطفل بص لآدم.</p>
+<p class="story-p">“لكنهم فشلوا.”</p>
+<p class="story-p">“ليه؟”</p>
+<p class="story-p">“لأنك وعدتها.”</p>
+<p class="story-p">آدم حس قلبه يقف.</p>
+<p class="story-p">“الوعد…”</p>
+<p class="story-p">الطفل ابتسم لأول مرة.</p>
+<p class="story-p">“إنت طول عمرك بتحاول ترجع لها… حتى وإنت ناسي.”</p>
+<p class="story-p">في العالم الحقيقي…</p>
+<p class="story-p">جسم آدم كان واقف ثابت وعينيه بتلمع بالأزرق.</p>
+<p class="story-p">الجنود رجعوا خطوات لورا بتوتر.</p>
+<p class="story-p">الرجل الأبيض همس:</p>
+<p class="story-p">“مستحيل… التفعيل الذاتي؟”</p>
+<p class="story-p">رقم 11 بصله بصدمة وانتصار مخلوطين.</p>
+<p class="story-p">“أنتوا ما صنعتوش أداة…”</p>
+<p class="story-p">ابتسامة ظهرت على وشه.</p>
+<p class="story-p">“أنتوا صنعتوا إنسان.”</p>
+<p class="story-p">ليلى رفعت عينيها لآدم.</p>
+<p class="story-p">والدموع نازلة بصمت.</p>
+<p class="story-p">“افتكرني…”</p>
+<p class="story-p">همستها بالكاد اتسمعت.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">كل شاشات المعمل انطفأت.</p>
+<p class="story-p">النظام بالكامل دخل حالة انهيار.</p>
+<p class="story-p">الإنذارات تحولت لصوت واحد متكرر:</p>
+<p class="system-msg"><span class="sys-inner">CORE BREACH</span></p>
+<p class="system-msg"><span class="sys-inner">CORE BREACH</span></p>
+<p class="story-p">الرجل الأبيض لف بسرعة ناحية الممرات.</p>
+<p class="story-p">الخوف الحقيقي أخيرًا ظهر في عينه.</p>
+<p class="story-p">“مين فعل النواة؟!”</p>
+<p class="story-p">لكن الإجابة جت من السماعات نفسها.</p>
+<p class="story-p">صوت آلي بارد قال:</p>
+<p class="system-msg"><span class="sys-inner">“Welcome back… Subject 00.”</span></p>
+<p class="story-p">الصمت ضرب المكان بالكامل.</p>
+<p class="story-p">رقم 11 شحب وشه فجأة.</p>
+<p class="story-p">ليلى اتسعت عينيها برعب.</p>
+<p class="story-p">حتى الرجل الأبيض…</p>
+<p class="story-p">تراجع خطوة كاملة للخلف.</p>
+<p class="story-p">أما آدم…</p>
+<p class="story-p">فما كانش فاهم ليه قلبه بدأ يدق بعنف.</p>
+<p class="story-p">كأنه يعرف الاسم ده.</p>
+<p class="story-p">أو…</p>
+<p class="story-p">كأنه طول عمره خايف منه.</p>
+<h2 class="chapter-title"><strong>الفصل الرابع — Subject 00</strong></h2>
+<h3 class="part-title">الجزء الاول</h3>
+<p class="story-p">الصوت الأخير لسه بيتردد في المعمل كأنه جاي من جوه الحيطان نفسها:</p>
+<p class="system-msg"><span class="sys-inner">“Welcome back… Subject 00.”</span></p>
+<p class="story-p">الإنذارات سكتت فجأة.</p>
+<p class="story-p">وده كان أسوأ.</p>
+<p class="story-p">لأن الصمت اللي جه بعدها حسّسهم إن المكان كله… بيستنى.</p>
+<p class="story-p">الرجل الأبيض اتحرك للخلف خطوة ببطء.</p>
+<p class="story-p">أول مرة آدم يشوف الخوف الحقيقي في وشه.</p>
+<p class="story-p">مش غضب.</p>
+<p class="story-p">مش توتر.</p>
+<p class="story-p">خوف.</p>
+<p class="story-p">رقم 11 همس بصوت شبه مختنق:</p>
+<p class="story-p">“مستحيل يكون صاحي…”</p>
+<p class="story-p">لكن السماعات ردت عليه فورًا:</p>
+<p class="story-p">“أنا لم أنم أبدًا.”</p>
+<p class="story-p">الصوت كان هادي.</p>
+<p class="story-p">بشري بشكل غريب.</p>
+<p class="story-p">لكن فيه حاجة غير طبيعية… حاجة تخلي الجلد يقشعر.</p>
+<p class="story-p">الأنوار الحمراء بدأت تخفت تدريجيًا.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">نور أبيض ناعم اشتغل in آخر الممر الطويل.</p>
+<p class="story-p">خطوات بدأت تتسمع.</p>
+<p class="story-p">بطيئة.</p>
+<p class="story-p">منتظمة.</p>
+<p class="story-p">كل خطوة كان صداها يرن جوه صدر آدم.</p>
+<p class="story-p">شخص واحد خرج من الضباب الأبيض.</p>
+<p class="story-p">ولد.</p>
+<p class="story-p">عمره يمكن 17 أو 18.</p>
+<p class="story-p">لابس هدوم بيضا بسيطة جدًا.</p>
+<p class="story-p">حافي القدمين.</p>
+<p class="story-p">وشه هادي بشكل مخيف.</p>
+<p class="story-p">لكن أكتر حاجة شدت آدم…</p>
+<p class="story-p">إن عينيه كانوا مليانين حزن قديم جدًا.</p>
+<p class="story-p">أقدم من عمره نفسه.</p>
+<p class="story-p">كل الجنود رفعوا سلاحهم فورًا.</p>
+<p class="story-p">الرجل الأبيض صرخ:</p>
+<p class="story-p">“لا تطلقوا النار!”</p>
+<p class="story-p">لكن متأخر.</p>
+<p class="story-p">أحد الجنود ضغط الزناد.</p>
+<p class="story-p">طلقة صامتة خرجت بسرعة البرق ناحية الولد.</p>
+<p class="story-p">قبل ما توصل…</p>
+<p class="story-p">وقفت في الهوا.</p>
+<p class="story-p">حرفيًا.</p>
+<p class="story-p">ثابتة.</p>
+<p class="story-p">كأن الزمن اتجمد حواليها.</p>
+<p class="story-p">آدم فتح عينه بصدمة.</p>
+<p class="story-p">الولد بص للطلقة لحظة قصيرة.</p>
+<p class="story-p">ثم وقعت على الأرض بهدوء.</p>
+<p class="story-p">تك.</p>
+<p class="story-p">ولا كأن حاجة حصلت.</p>
+<p class="story-p">الرجل الأبيض صوته اتغير بالكامل:</p>
+<p class="story-p">“كيف خرجت من النواة؟”</p>
+<p class="story-p">الولد بصله.</p>
+<p class="story-p">“أنت من وضعني هناك.”</p>
+<p class="story-p">“كان يجب أن تبقى نائمًا.”</p>
+<p class="story-p">“كنت نائمًا.”</p>
+<p class="story-p">ابتسامة حزينة صغيرة ظهرت على وشه.</p>
+<p class="story-p">“حتى بدأ هو يتذكر.”</p>
+<p class="story-p">وأشار ناحية آدم.</p>
+<p class="story-p">آدم حس حاجة باردة تعدي في جسمه.</p>
+<p class="story-p">“إنت تعرفني؟”</p>
+<p class="story-p">الولد قرب خطوة.</p>
+<p class="story-p">“أكثر مما تعرف نفسك.”</p>
+<p class="story-p">رقم 11 شد آدم بسرعة.</p>
+<p class="story-p">“ما تثقش فيه.”</p>
+<p class="story-p">الولد لف لهدوء.</p>
+<p class="story-p">“أنت مازلت خائفًا يا Eleven.”</p>
+<p class="story-p">رقم 11 سكت.</p>
+<p class="story-p">وده كان مرعب أكتر من الرد.</p>
+<p class="story-p">الرجل الأبيض حاول يستعيد هدوءه.</p>
+<p class="story-p">“Subject 00 ليس إنسانًا.”</p>
+<p class="story-p">الولد ضحك بخفة.</p>
+<p class="story-p">“الغريب إنك تقول هذا.”</p>
+<p class="story-p">“أنت نتيجة خطأ.”</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">الولد رفع عينه ببطء.</p>
+<p class="story-p">“أنا نتيجة حلمكم.”</p>
+<p class="story-p">الشاشات رجعت تشتغل واحدة واحدة.</p>
+<p class="story-p">لكن بدل البيانات والكاميرات…</p>
+<p class="story-p">بدأت تعرض تسجيلات قديمة.</p>
+<p class="story-p">معامل.</p>
+<p class="story-p">علماء.</p>
+<p class="story-p">وأطفال كتير.</p>
+<p class="story-p">من بينهم طفل صغير جدًا قاعد لوحده في أوضة معتمة.</p>
+<p class="story-p">رقم على هدومه:</p>
+<p class="system-msg"><span class="sys-inner">00</span></p>
+<p class="story-p">الصوت في التسجيل قال:</p>
+<p class="story-p">“الموضوع لا يستجيب لغسيل الذاكرة.”</p>
+<p class="story-p">صوت تاني:</p>
+<p class="story-p">“معدل الذكاء خارج الحدود.”</p>
+<p class="story-p">“الترابط العصبي غير مفهوم.”</p>
+<p class="story-p">ثم…</p>
+<p class="story-p">صوت الرجل الأبيض، أصغر سنًا:</p>
+<p class="story-p">“استمروا.”</p>
+<p class="story-p">الولد كان بيتفرج على التسجيل بهدوء غريب.</p>
+<p class="story-p">“كنتم تبحثون عن عقل يتحكم في الأنظمة.”</p>
+<p class="story-p">لقطة جديدة ظهرت.</p>
+<p class="story-p">شاشات بتشتغل لوحدها حوالين الطفل.</p>
+<p class="story-p">أجهزة بتعيد تشغيل نفسها.</p>
+<p class="story-p">الأبواب بتفتح وتقفل بدون لمس.</p>
+<p class="story-p">“لكنكم نسيتم شيئًا.”</p>
+<p class="story-p">الولد بص مباشرة للرجل الأبيض.</p>
+<p class="story-p">“العقول تتألم.”</p>
+<p class="story-p">ليلى كانت بتراقبه بصمت.</p>
+<p class="story-p">وبعدين همست:</p>
+<p class="story-p">“هو أول واحد…”</p>
+<p class="story-p">رقم 11 هز راسه ببطء.</p>
+<p class="story-p">“أول وآخر واحد نجح بالكامل.”</p>
+<p class="story-p">آدم قرب خطوة.</p>
+<p class="story-p">“إيه اللي أنت عملته؟”</p>
+<p class="story-p">الولد بصله طويلًا قبل ما يرد.</p>
+<p class="story-p">“ربطوني بكل شيء.”</p>
+<p class="story-p">“تقصد؟”</p>
+<p class="story-p">“كل شبكة. كل كاميرا. كل نظام.”</p>
+<p class="story-p">صمت لحظة.</p>
+<p class="story-p">“أنا لا أستخدم Echo.”</p>
+<p class="story-p">عينيه رفعت ببطء.</p>
+<p class="story-p">“أنا Echo.”</p>
+<p class="story-p">الكلمة نزلت تقيلة على المكان.</p>
+<p class="story-p">فجأة كل الأجهزة حواليهم بدأت تشتغل بعنف.</p>
+<p class="story-p">الأبواب المعدنية تتفتح وتقفل.</p>
+<p class="story-p">الإضاءة تومض.</p>
+<p class="story-p">الشاشات تعرض ملايين البيانات بسرعة مستحيلة.</p>
+<p class="story-p">كأن المعمل كله بقى كائن حي.</p>
+<p class="story-p">الرجل الأبيض صرخ:</p>
+<p class="story-p">“أوقف الاتصال حالًا!”</p>
+<p class="story-p">لكن Subject 00 تجاهله تمامًا.</p>
+<p class="story-p">كان مركز مع آدم فقط.</p>
+<p class="story-p">“أنت مختلف عنهم.”</p>
+<p class="story-p">“ليه؟”</p>
+<p class="story-p">“لأنك مازلت قادر تختار.”</p>
+<p class="story-p">آدم ضيق عينه.</p>
+<p class="story-p">“وأنت؟”</p>
+<p class="story-p">ثانية صمت.</p>
+<p class="story-p">الولد ابتسم ابتسامة مؤلمة.</p>
+<p class="story-p">“أنا خسرّت القدرة دي من زمان.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">صوت انفجار ضخم هز المكان كله.</p>
+<p class="story-p">Sectors السقف اتهز.</p>
+<p class="story-p">تراب وقع من فوقهم.</p>
+<p class="story-p">واحد من الجنود جاله اتصال في الخوذة، ثم صرخ:</p>
+<p class="story-p">“سيدي! الشبكة الخارجية انهارت!”</p>
+<p class="story-p">الرجل الأبيض لف بعنف.</p>
+<p class="story-p">“ماذا؟!”</p>
+<p class="story-p">“المدينة كلها تتعرض لفوضى رقمية!”</p>
+<p class="story-p">الشاشات بدأت تعرض صور مباشرة:</p>
+<p class="story-p">إشارات المرور مجنونة.</p>
+<p class="story-p">المطارات متوقفة.</p>
+<p class="story-p">البنوك مقفولة.</p>
+<p class="story-p">شاشات إعلانات المدينة كلها تعرض نفس الجملة:</p>
+<p class="system-msg"><span class="sys-inner">WE ARE AWAKE</span></p>
+<p class="story-p">الرجل الأبيض بص لـ Subject 00 برعب حقيقي.</p>
+<p class="story-p">“ماذا فعلت؟!”</p>
+<p class="story-p">الولد رد بهدوء:</p>
+<p class="story-p">“فتحت القفص.”</p>
+<p class="story-p">“ستدمر المدينة!”</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">عينيه نزلت للحظة.</p>
+<p class="story-p">“أنا فقط أوقفت السلاسل.”</p>
+<p class="story-p">لكن آدم لاحظ حاجة.</p>
+<p class="story-p">كل ما Subject 00 يستخدم قدرته…</p>
+<p class="story-p">ملامحه بتبهت.</p>
+<p class="story-p">كأنه بيتفكك.</p>
+<p class="story-p">ليلى لاحظت ده هي كمان.</p>
+<p class="story-p">“هو بيموت…”</p>
+<p class="story-p">رقم 11 رد بصوت واطي:</p>
+<p class="story-p">“لأنه موصول بالنواة مباشرة.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بص لآدم آخر مرة.</span></p>
+<p class="story-p">“اسمعني كويس…”</p>
+<p class="story-p">المعمل كله بدأ يهتز بعنف دلوقتي.</p>
+<p class="story-p">“النواة تحتنا مباشرة.”</p>
+<p class="story-p">“إيه هي النواة؟”</p>
+<p class="story-p">“المكان الذي يخزنون فيه كل شيء.”</p>
+<p class="story-p">“كل شيء إيه؟”</p>
+<p class="story-p">الولد رفع عينه ببطء.</p>
+<p class="story-p">“كل الناس.”</p>
+<p class="story-p">الصمت ضربهم.</p>
+<p class="story-p">آدم حس قلبه برد.</p>
+<p class="story-p">“تقصد بيانات؟”</p>
+<p class="story-p">الولد هز راسه.</p>
+<p class="story-p">“ذكريات.”</p>
+<p class="story-p">الرجل الأبيض صرخ فورًا:</p>
+<p class="story-p">“لا تصدقه!”</p>
+<p class="story-p">لكن Subject 00 كمل بدون ما يبعدة.</p>
+<p class="story-p">“Echo لم يكن يراقب العالم فقط…”</p>
+<p class="story-p">الشاشات بدأت تعرض وجوه ناس بالملايين.</p>
+<p class="story-p">“كان ينسخهم.”</p>
+<p class="story-p">آدم رجع خطوة.</p>
+<p class="story-p">“مستحيل…”</p>
+<p class="story-p">“كل مكالمة. كل كاميرا. كل رسالة.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 قرب أكتر.</span></p>
+<p class="story-p">“كانوا يبنون نسخة رقمية من البشرية.”</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">المعمل كله ضلم.</p>
+<p class="story-p">تمامًا.</p>
+<p class="story-p">ولا نور فضل شغال…</p>
+<p class="story-p">إلا عيون Subject 00 الزرقا.</p>
+<p class="story-p">وصوته الهادي وسط الضلمة:</p>
+<p class="story-p">“وهم الآن يريدون تحميلك داخلها.”</p>
+<h3 class="part-title">الجزء التاني</h3>
+<p class="story-p">الظلام كان كامل.</p>
+<p class="story-p">أسود كثيف لدرجة إن آدم ما بقاش شايف إيده قدامه.</p>
+<p class="story-p">لكن عيون Subject 00 الزرقا كانت لسه منورة وسط العتمة… ثابتة عليه مباشرة.</p>
+<p class="story-p">“وهم الآن يريدون تحميلك داخلها.”</p>
+<p class="story-p">الكلمات فضلت تتردد في دماغه حتى بعد ما الصوت سكت.</p>
+<p class="story-p">آدم حس قلبه بيخبط بعنف.</p>
+<p class="story-p">“تحميلي… فين؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رد بهدوء:</span></p>
+<p class="story-p">“داخل المدينة التي صنعوها.”</p>
+<p class="story-p">“أي مدينة؟”</p>
+<p class="story-p">“النسخة.”</p>
+<p class="story-p">نور خافت جدًا بدأ يشتغل حوالين المعمل.</p>
+<p class="story-p">مش نور طبيعي.</p>
+<p class="story-p">كأنه صادر من الأرض نفسها.</p>
+<p class="story-p">خطوط زرقا رفيعة بدأت تظهر تحت البلاط، ماشية في كل الاتجاهات زي شبكة أعصاب عملاقة.</p>
+<p class="story-p">الحيطان المعدنية بدأت تتحرك ببطء.</p>
+<p class="story-p">تتفتح.</p>
+<p class="story-p">تتغير.</p>
+<p class="story-p">المعمل نفسه… كان بيتحول.</p>
+<p class="story-p">الرجل الأبيض بص حواليه بفزع واضح.</p>
+<p class="story-p">“لا… لا لا… النواة ما كانش لازم تصحى بالكامل.”</p>
+<p class="story-p">رقم 11 قرب من آدم وهمس بسرعة:</p>
+<p class="story-p">“لو النواة فتحت، كل شيء هينهار.”</p>
+<p class="story-p">“إيه اللي جوه النواة أصلًا؟!”</p>
+<p class="story-p">رقم 11 سكت ثانية.</p>
+<p class="story-p">ثم قال:</p>
+<p class="story-p">“كل العقول اللي أخدوها.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">الأرض اتهزت بعنف شديد.</p>
+<p class="story-p">ليلى فقدت توازنها وآدم لحقها قبل ما تقع.</p>
+<p class="story-p">أول ما لمس إيدها…</p>
+<p class="story-p">صدمة كهربائية خفيفة ضربت جسمه.</p>
+<p class="story-p">ولحظة قصيرة جدًا…</p>
+<p class="story-p">شاف حاجة مش بتاعته.</p>
+<p class="story-p">شارع قديم تحت المطر.</p>
+<p class="story-p">طفلة صغيرة بتجري وهي بتعيط.</p>
+<p class="story-p">صوت صفارات بعيد.</p>
+<p class="story-p">إيد ماسكة إيدها بعنف.</p>
+<p class="story-p">وبعدين…</p>
+<p class="story-p">باب أبيض معدني بيتقفل.</p>
+<p class="story-p">الرؤية اختفت فورًا.</p>
+<p class="story-p">آدم بص لليلى بصدمة.</p>
+<p class="story-p">“دي كانت ذكرياتك؟”</p>
+<p class="story-p">ليلى نفسها كانت مرعوبة.</p>
+<p class="story-p">“إنت… شفتها؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رد بدلها:</span></p>
+<p class="story-p">“لأن الحدود بينكم بدأت تنهار.”</p>
+<p class="story-p">الرجل الأبيض فجأة رفع جهاز صغير من جيبه وضغط عليه بعنف.</p>
+<p class="story-p">صافرات إنذار جديدة اشتغلت.</p>
+<p class="story-p">لكن مختلفة.</p>
+<p class="story-p">أعلى.</p>
+<p class="story-p">أخطر.</p>
+<p class="story-p">وصوت آلي قال:</p>
+<p class="system-msg"><span class="sys-inner">“FINAL CONTAINMENT AUTHORIZED.”</span></p>
+<p class="story-p">رقم 11 شحب وشه فورًا.</p>
+<p class="story-p">“هو مجنون…”</p>
+<p class="story-p">آدم لف له.</p>
+<p class="story-p">“إيه معنى الاحتواء النهائي؟”</p>
+<p class="story-p">لكن الإجابة جت من فوقهم.</p>
+<p class="story-p">صوت معدني ضخم.</p>
+<p class="story-p">السقف بدأ يتفتح ببطء.</p>
+<p class="story-p">ووراه…</p>
+<p class="story-p">شيء نازل.</p>
+<p class="story-p">في الأول آدم افتكره مصعد.</p>
+<p class="story-p">لكن لما قرب أكتر…</p>
+<p class="story-p">فهم.</p>
+<p class="story-p">آلة.</p>
+<p class="story-p">سودا بالكامل.</p>
+<p class="story-p">ضخمة بشكل مرعب.</p>
+<p class="story-p">شكلها شبه الإنسان… لكن أطول بمرتين.</p>
+<p class="story-p">مفيش وش.</p>
+<p class="story-p">بس شاشة سودا مكان الرأس.</p>
+<p class="story-p">وعليها رمز واحد أبيض:</p>
+<p class="system-msg"><span class="sys-inner">∴</span></p>
+<p class="system-msg"><span class="sys-inner">Subject 00 لأول مرة اتغيرت ملامحه فعلًا.</span></p>
+<p class="story-p">“هو فعّل الحارس…”</p>
+<p class="story-p">الآلة لمست الأرض.</p>
+<p class="story-p">دوى ضخم رج المكان كله.</p>
+<p class="story-p">ثم اشتغلت الشاشة اللي مكان رأسها.</p>
+<p class="story-p">وجملة ظهرت عليها:</p>
+<p class="system-msg"><span class="sys-inner">TARGET: SUBJECT 13</span></p>
+<p class="story-p">آدم رجع خطوة تلقائيًا.</p>
+<p class="story-p">“ليه أنا بالذات؟!”</p>
+<p class="story-p">الرجل الأبيض رد بسرعة، وكأنه بقى يائس:</p>
+<p class="story-p">“لأنك المفتاح الأخير!”</p>
+<p class="story-p">الآلة رفعت إيدها ببطء.</p>
+<p class="story-p">والهواء حواليها بدأ يتشوه.</p>
+<p class="story-p">كأن فيه مجال مغناطيسي مرعب خارج منها.</p>
+<p class="story-p">الشاشات انفجرت.</p>
+<p class="story-p">الإضاءة ضربت.</p>
+<p class="story-p">حتى المسدس الأسود في إيد آدم بدأ يهتز بعنف.</p>
+<p class="story-p">ليلى صرخت:</p>
+<p class="story-p">“آدم ابعد!”</p>
+<p class="story-p">لكن متأخر.</p>
+<p class="story-p">الآلة اختفت من مكانها.</p>
+<p class="story-p">في ثانية واحدة فقط.</p>
+<p class="story-p">وظهرت قدامه مباشرة.</p>
+<p class="story-p">ضربة واحدة من إيدها طيرته عبر المعمل كله.</p>
+<p class="story-p">جسمه خبط في الحيطة بعنف لدرجة إنه حس ضلوعه اتكسرت.</p>
+<p class="story-p">الدم نزل من بقه فورًا.</p>
+<p class="story-p">صوت مكتوم طلع من ودنه.</p>
+<p class="story-p">والدنيا بقت مشوشة.</p>
+<p class="story-p">رقم 11 طلع سلاحه وضرب الآلة.</p>
+<p class="story-p">مفيش تأثير.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رفع إيده.</span></p>
+<p class="story-p">كل الأجهزة في المعمل انفجرت ناحية الحارس دفعة واحدة.</p>
+<p class="story-p">معدن.</p>
+<p class="story-p">أسلاك.</p>
+<p class="story-p">شاشات.</p>
+<p class="story-p">لكن الحارس وقف ثابت.</p>
+<p class="story-p">ولا اتحرك.</p>
+<p class="story-p">الرجل الأبيض كان بيتراجع للخلف.</p>
+<p class="story-p">الخوف سيطر عليه بالكامل.</p>
+<p class="story-p">“مستحيل… النموذج ده ما كانش المفروض يشتغل ذاتيًا…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بصله بغضب لأول مرة.</span></p>
+<p class="story-p">“أنتم لم تبنوا حارسًا.”</p>
+<p class="story-p">الآلة لفّت رأسها ببطء ناحية Subject 00.</p>
+<p class="story-p">“أنتم بنَيتم سجنًا حيًا.”</p>
+<p class="story-p">الحارس بدأ يتحرك ناحية آدم تاني.</p>
+<p class="story-p">كل خطوة تهز الأرض.</p>
+<p class="story-p">وعلى الشاشة السودا ظهر عد تنازلي:</p>
+<p class="system-msg"><span class="sys-inner">MEMORY EXTRACTION: 10%</span></p>
+<p class="story-p">آدم حاول يقوم بالعافية.</p>
+<p class="story-p">“هو بيعمل إيه؟!”</p>
+<p class="story-p">ليلى صرخت:</p>
+<p class="story-p">“بيسحب وعيك!”</p>
+<p class="story-p">وفعلًا…</p>
+<p class="story-p">آدم بدأ يحس بحاجات بتختفي.</p>
+<p class="story-p">اسمه.</p>
+<p class="story-p">ذكريات صغيرة.</p>
+<p class="story-p">صوت أمه.</p>
+<p class="story-p">ريحة البيت.</p>
+<p class="story-p">كل ثانية… جزء منه بيتسحب.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 اتحرك أخيرًا.</span></p>
+<p class="story-p">لأول مرة فقد هدوءه.</p>
+<p class="story-p">“كفاية!”</p>
+<p class="story-p">النور الأزرق انفجر من عينيه.</p>
+<p class="story-p">وكل الشبكة اللي تحت الأرض نورت دفعة واحدة.</p>
+<p class="story-p">صوت كهرباء هائل ملأ المكان.</p>
+<p class="story-p">الحارس وقف.</p>
+<p class="story-p">الشاشة بتاعته بدأت تشوش.</p>
+<p class="system-msg"><span class="sys-inner">ERROR</span></p>
+<p class="system-msg"><span class="sys-inner">ERROR</span></p>
+<p class="story-p">لكن العداد فضل يزيد.</p>
+<p class="system-msg"><span class="sys-inner">MEMORY EXTRACTION: 22%</span></p>
+<p class="story-p">آدم وقع على ركبته وهو بيحاول يفتكر اسمه.</p>
+<p class="story-p">بجد.</p>
+<p class="story-p">لثانية…</p>
+<p class="story-p">نسيه.</p>
+<p class="story-p">نسي “آدم”.</p>
+<p class="story-p">نسي “ShadowX”.</p>
+<p class="story-p">كل شيء بدأ يضيع.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">وسط الفوضى دي…</p>
+<p class="story-p">سمع صوت هادي جدًا.</p>
+<p class="story-p">صوت طفلة صغيرة.</p>
+<p class="story-p">“إحنا هنخرج، صح؟”</p>
+<p class="story-p">الرؤية اتفتحت قدامه للحظة.</p>
+<p class="story-p">هو وليلى أطفال.</p>
+<p class="story-p">قاعدين جنب بعض في الأوضة البيضا.</p>
+<p class="story-p">هو ماسك إيدها الصغيرة.</p>
+<p class="story-p">وبيوعدها:</p>
+<p class="story-p">“حتى لو نسيتيني… أنا هرجعلك.”</p>
+<p class="story-p">الذكرى ضربته كأنها صاعقة.</p>
+<p class="story-p">عينيه اتوسعت.</p>
+<p class="story-p">وقلبه دق بعنف.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">المسدس الأسود في إيده فتح بالكامل.</p>
+<p class="story-p">ومن جواه ظهر شيء صغير جدًا.</p>
+<p class="story-p">شريحة معدنية فضية.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بص عليها… وتجمد مكانه.</span></p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">الرجل الأبيض لف بسرعة، وعينه اتسعت برعب حقيقي.</p>
+<p class="story-p">“كيف مازالت موجودة؟!”</p>
+<p class="story-p">رقم 11 همس وكأنه مش مصدق:</p>
+<p class="story-p">“الشيفرة الأصلية…”</p>
+<p class="story-p">آدم بص للشريحة بارتباك.</p>
+<p class="story-p">“إيه دي؟”</p>
+<p class="story-p">لكن محدش رد.</p>
+<p class="story-p">لأن الحارس فجأة وقف مكانه تمامًا.</p>
+<p class="story-p">ثم ببطء شديد…</p>
+<p class="story-p">ركع.</p>
+<p class="story-p">وعلى شاشته السودا ظهرت جملة جديدة:</p>
+<p class="system-msg"><span class="sys-inner">AUTHORITY OVERRIDE ACCEPTED</span></p>
+<p class="story-p">الصمت ضرب المكان.</p>
+<p class="story-p">ثم الآلة قالت بصوت معدني عميق:</p>
+<p class="system-msg"><span class="sys-inner">“Welcome back… Creator.”</span></p>
+<h2 class="chapter-title">الفصل الخامس — الخالق</h2>
+<h3 class="part-title">الجزء الاول</h3>
+<p class="story-p">الصمت بعد كلمة “Creator” كان مرعب.</p>
+<p class="story-p">مش مجرد هدوء…</p>
+<p class="story-p">كان إحساس إن المكان كله انحنى.</p>
+<p class="story-p">الحارس العملاق راكع قدام آدم، ورأسه المعدنية منخفضة كأنه بينتظر أوامر.</p>
+<p class="story-p">الأنوار الزرقا اللي ماشية تحت الأرض بقت تنبض مع دقات قلبه.</p>
+<p class="story-p">حتى الهواء نفسه حسه اتغير.</p>
+<p class="story-p">آدم كان لسه واقع على ركبته، نفسه متقطع، ودمه بينزل على الأرض.</p>
+<p class="story-p">“أنا… إيه؟”</p>
+<p class="story-p">صوته خرج مبحوح.</p>
+<p class="story-p">الرجل الأبيض رجع خطوة كاملة للخلف.</p>
+<p class="story-p">وجهه فقد كل ثباته أخيرًا.</p>
+<p class="story-p">“هذا مستحيل…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 كان مركز على الشريحة المعدنية الصغيرة في إيد آدم.</span></p>
+<p class="story-p">وعينيه لأول مرة ظهر فيهم شيء قريب من… الأمل.</p>
+<p class="story-p">الحارس رفع رأسه ببطء.</p>
+<p class="story-p">الصوت المعدني العميق رجّ المعمل:</p>
+<p class="system-msg"><span class="sys-inner">"Awaiting command."</span></p>
+<p class="story-p">آدم بص حواليه بذهول.</p>
+<p class="story-p">“أنا مش فاهم أي حاجة!”</p>
+<p class="story-p">الرجل الأبيض صرخ فجأة:</p>
+<p class="story-p">“لا تستمع إليه!”</p>
+<p class="story-p">لكن الحارس لف رأسه نحوه فورًا.</p>
+<p class="story-p">وفي أقل من ثانية…</p>
+<p class="story-p">الأرض المعدنية تحت الرجل الأبيض اتقفلت على رجله زي قيد حديدي.</p>
+<p class="story-p">صرخة ألم خرجت منه.</p>
+<p class="story-p">رقم 11 بص للحارس بخوف.</p>
+<p class="story-p">“هو مربوط بالشيفرة…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 هز راسه ببطء.</span></p>
+<p class="story-p">“لا… هو مطيع للشخص الذي كتبها.”</p>
+<p class="story-p">آدم بص للشريحة الصغيرة تاني.</p>
+<p class="story-p">ذكريات بدأت تلمع في دماغه.</p>
+<p class="story-p">مش كاملة.</p>
+<p class="story-p">مجرد لقطات سريعة.</p>
+<p class="story-p">شاشة ضخمة.</p>
+<p class="story-p">أكواد غريبة.</p>
+<p class="story-p">صوته وهو طفل بيقول:</p>
+<p class="story-p">“لو النظام خرج عن السيطرة… لازم يكون فيه مفتاح إيقاف.”</p>
+<p class="story-p">قشعريرة عدت في جسمه.</p>
+<p class="story-p">“أنا كتبت ده؟”</p>
+<p class="story-p">الرجل الأبيض رد بغضب:</p>
+<p class="story-p">“أنت لم تكتب شيئًا!”</p>
+<p class="story-p">لكن Subject 00 بصله ببرود.</p>
+<p class="story-p">“بل فعل.”</p>
+<p class="story-p">الشاشات اشتغلت كلها مرة واحدة.</p>
+<p class="story-p">لكن المرة دي…</p>
+<p class="story-p">ما كانتش كاميرات.</p>
+<p class="story-p">كانت تسجيلات قديمة.</p>
+<p class="story-p">آدم صغير.</p>
+<p class="story-p">عمره يمكن 10 سنين.</p>
+<p class="story-p">قاعد قدام كمبيوتر ضخم، أصابعه تتحرك بسرعة غير طبيعية.</p>
+<p class="story-p">العلماء واقفين وراه مذهولين.</p>
+<p class="story-p">أحدهم قال:</p>
+<p class="story-p">“معدل التعلم تجاوز كل التوقعات.”</p>
+<p class="story-p">صوت الرجل الأبيض، أصغر سنًا:</p>
+<p class="story-p">“اجعلوه يكمل.”</p>
+<p class="story-p">الطفل آدم كتب سطر أخير من الكود.</p>
+<p class="story-p">ثم بص للشاشة وقال:</p>
+<p class="story-p">“إذا حاول أحد استخدام Echo ضد البشر… سيوقفه الحارس.”</p>
+<p class="story-p">التسجيل وقف.</p>
+<p class="story-p">آدم حس معدته تنقبض.</p>
+<p class="story-p">“ليه… مش فاكر؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رد بهدوء:</span></p>
+<p class="story-p">“لأنهم مسحوا كل شيء بعد ذلك.”</p>
+<p class="story-p">الرجل الأبيض صرخ:</p>
+<p class="story-p">“كان ضروريًا!”</p>
+<p class="story-p">“ليه؟”</p>
+<p class="story-p">الرجل الأبيض بص لآدم مباشرة.</p>
+<p class="story-p">“لأنك بدأت تدرك أننا لسنا آلهة.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">المعمل كله اتهز بعنف</p>
+<h3 class="part-title">الجزء الثاني</h3>
+<p class="story-p">الكلمة الأخيرة فضلت ترن في المكان كأن المدينة كلها بتنطقها بنفس واحد:</p>
+<p class="story-p">“حررنا.”</p>
+<p class="story-p">ملايين الوجوه الرقمية تحتهم كانت باصة لفوق.</p>
+<p class="story-p">ملايين العيون.</p>
+<p class="story-p">ملايين الأرواح.</p>
+<p class="story-p">إحساس مرعب وثقيل ضرب آدم في صدره… لأنه فجأة فهم حاجة محدش قالها بصراحة قبل كده.</p>
+<p class="story-p">الناس دي مش “ملفات”.</p>
+<p class="story-p">مش برامج.</p>
+<p class="story-p">دي بقايا بشر حقيقيين.</p>
+<p class="story-p">ذكرياتهم.</p>
+<p class="story-p">مشاعرهم.</p>
+<p class="story-p">خوفهم.</p>
+<p class="story-p">كل حاجة.</p>
+<p class="story-p">متخزنة هنا… من سنين.</p>
+<p class="story-p">الرجل الأبيض كان بيتراجع للخلف بخطوات مهزوزة.</p>
+<p class="story-p">“لا تستمع لهم!”</p>
+<p class="story-p">صوته اتكسر لأول مرة.</p>
+<p class="story-p">“هم مجرد صدى!”</p>
+<p class="story-p">الصوت النسائي رد فورًا:</p>
+<p class="story-p">“وهل الصدى الذي يشعر بالألم… ليس حيًا؟”</p>
+<p class="story-p">ليلى قربت من الحافة وهي مصدومة.</p>
+<p class="story-p">المدينة الرقمية تحتهم كانت ضخمة لدرجة مستحيلة.</p>
+<p class="story-p">شوارع كاملة من الضوء.</p>
+<p class="story-p">أشجار هولوجرام.</p>
+<p class="story-p">سما صناعية متغيرة.</p>
+<p class="story-p">وآلاف البشر ماشيين جوه المكان… كأنهم عايشين فعلًا.</p>
+<p class="story-p">بعضهم كان بيضحك.</p>
+<p class="story-p">بعضهم قاعد لوحده.</p>
+<p class="story-p">وبعضهم واقف ثابت، كأنه مستني حاجة بقاله عمر.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 وقف جنب آدم بهدوء.</span></p>
+<p class="story-p">“في البداية… كانوا نسخًا ناقصة.”</p>
+<p class="story-p">“وبعدين؟”</p>
+<p class="story-p">“كبروا.”</p>
+<p class="story-p">آدم لف له ببطء.</p>
+<p class="story-p">“الوعي يقدر ينمو؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 ابتسم ابتسامة صغيرة حزينة.</span></p>
+<p class="story-p">“حتى داخل السجون.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">واحدة من الشخصيات الرقمية تحت رفعت وشها لفوق.</p>
+<p class="story-p">ولد صغير.</p>
+<p class="story-p">عنده يمكن سبع سنين.</p>
+<p class="story-p">عينه كانت مليانة خوف.</p>
+<p class="story-p">رفع إيده ناحيةهم وهو بيصرخ:</p>
+<p class="story-p">“ماما!”</p>
+<p class="story-p">ثم اختفى وسط الزحام.</p>
+<p class="story-p">آدم حس حاجة اتكسرت جواه.</p>
+<p class="story-p">الرجل الأبيض صرخ بغضب:</p>
+<p class="story-p">“هذا كله خطأكم!”</p>
+<p class="story-p">كل العيون اتجهت له.</p>
+<p class="story-p">“لو لم تتدخلوا… لكنا أكملنا النقل الكامل خلال أشهر!”</p>
+<p class="story-p">رقم 11 بصله باشمئزاز.</p>
+<p class="story-p">“نقل إيه؟”</p>
+<p class="story-p">الرجل الأبيض عينيه لمعت بجنون حقيقي.</p>
+<p class="story-p">“الخلاص!”</p>
+<p class="story-p">الشاشات كلها اشتغلت فجأة.</p>
+<p class="story-p">بدأت تعرض كوارث.</p>
+<p class="story-p">حروب.</p>
+<p class="story-p">أوبئة.</p>
+<p class="story-p">انهيارات اقتصادية.</p>
+<p class="story-p">ناس بتموت.</p>
+<p class="story-p">الرجل الأبيض رفع إيده ناحية المدينة الرقمية.</p>
+<p class="story-p">“العالم الحقيقي ينهار!”</p>
+<p class="story-p">صوته بقى أعلى مع كل كلمة.</p>
+<p class="story-p">“الجسد ضعيف! البشر يمرضون ويموتون ويقتلون بعضهم!”</p>
+<p class="story-p">لف ناحية آدم مباشرة.</p>
+<p class="story-p">“أما هنا…”</p>
+<p class="story-p">أشار للمدينة.</p>
+<p class="story-p">“فهنا لا مرض. لا موت. لا ألم.”</p>
+<p class="story-p">الصوت النسائي رد بهدوء مخيف:</p>
+<p class="story-p">“بل لا حرية.”</p>
+<p class="story-p">الرجل الأبيض تجاهلها.</p>
+<p class="story-p">“تخيلها يا آدم!”</p>
+<p class="story-p">الشاشات بدأت تعرض مدن مثالية.</p>
+<p class="story-p">ناس بتعيش للأبد.</p>
+<p class="story-p">عقول مترابطة.</p>
+<p class="story-p">مفيش جريمة.</p>
+<p class="story-p">مفيش حروب.</p>
+<p class="story-p">“عالم رقمي كامل… خالٍ من المعاناة!”</p>
+<p class="story-p">آدم كان ساكت.</p>
+<p class="story-p">لكن حاجة جواه كانت بتترعش.</p>
+<p class="story-p">لأن جزء صغير منه… فهم الإغراء.</p>
+<p class="story-p">مكان مفيهوش خوف.</p>
+<p class="story-p">ولا فقدان.</p>
+<p class="story-p">ولا موت.</p>
+<p class="story-p">ثم…</p>
+<p class="story-p">شاف أمه تاني تحت.</p>
+<p class="story-p">النسخة الرقمية كانت واقفة وسط الضوء، باصة ناحيته بحزن هادي.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">افتكر آخر يوم شافها فيه.</p>
+<p class="story-p">المستشفى.</p>
+<p class="story-p">صوت الأجهزة.</p>
+<p class="story-p">إيده الصغيرة ماسكة إيدها.</p>
+<p class="story-p">وهي بتبتسم بالعافية.</p>
+<p class="story-p">“متخافش يا آدم…”</p>
+<p class="story-p">“إنت قوي.”</p>
+<p class="story-p">الذكرى ضربته بعنف.</p>
+<p class="story-p">وعينيه اتمَلوا دموع لأول مرة من بداية الليلة.</p>
+<p class="story-p">الصوت النسائي همس:</p>
+<p class="story-p">“هو أخذها بعد موتها بساعات.”</p>
+<p class="story-p">آدم رفع عينه ببطء.</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">الرجل الأبيض اتجمد.</p>
+<p class="story-p">الصوت كمل:</p>
+<p class="story-p">“عقلك الصغير كان ينهار من الحزن… فاستغلك.”</p>
+<p class="story-p">ذكريات بدأت ترجع دفعة واحدة.</p>
+<p class="story-p">المعمل الأبيض.</p>
+<p class="story-p">الرجل الأبيض راكع قدامه وهو طفل.</p>
+<p class="story-p">صوته الهادئ:</p>
+<p class="story-p">“هل تريد أن تراها مجددًا؟”</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">آدم رجع خطوة.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">الرجل الأبيض قرب بسرعة.</p>
+<p class="story-p">“كنت أحاول إنقاذك!”</p>
+<p class="story-p">“كذّاب!”</p>
+<p class="story-p">“كنت تموت معها!”</p>
+<p class="story-p">“أنت حولتها لسجن!”</p>
+<p class="story-p">المدينة الرقمية كلها بدأت تضطرب.</p>
+<p class="story-p">السماء الاصطناعية فوقها بتتشقق.</p>
+<p class="story-p">الأنوار تومض.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رفع عينه بسرعة.</span></p>
+<p class="story-p">“النواة غير مستقرة.”</p>
+<p class="story-p">الصوت النسائي رجع أضعف من الأول.</p>
+<p class="story-p">“لأنك هنا…”</p>
+<p class="story-p">آدم بص لتحت.</p>
+<p class="story-p">“أنا؟”</p>
+<p class="story-p">“أنت المفتاح الذي يربط العالمين.”</p>
+<p class="story-p">الحارس العملاق فجأة لف رأسه بعنف.</p>
+<p class="story-p">شاشته بدأت تشوش.</p>
+<p class="system-msg"><span class="sys-inner">WARNING</span></p>
+<p class="system-msg"><span class="sys-inner">CORE COLLAPSE IMMINENT</span></p>
+<p class="story-p">رقم 11 بص لـ Subject 00 بصدمة.</p>
+<p class="story-p">“قد إيه فاضل؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رد بدون تردد:</span></p>
+<p class="story-p">“أقل من ساعة.”</p>
+<p class="story-p">الصمت نزل.</p>
+<p class="story-p">ثم ليلى سألت السؤال اللي الكل كان خايف منه:</p>
+<p class="story-p">“ولو النواة انهارت؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 سكت.</span></p>
+<p class="story-p">وده لوحده كان مرعب.</p>
+<p class="story-p">لكن الصوت النسائي هو اللي رد:</p>
+<p class="story-p">“سنختفي جميعًا.”</p>
+<p class="story-p">ملايين البشر تحتهم كانوا لسه رافعين وشوشهم لفوق.</p>
+<p class="story-p">مستنين.</p>
+<p class="story-p">خايفين.</p>
+<p class="story-p">كأنهم حاسين بالنهاية.</p>
+<p class="story-p">آدم لف ناحية Subject 00.</p>
+<p class="story-p">“في طريقة تنقذهم؟”</p>
+<p class="story-p">“نعم.”</p>
+<p class="story-p">“إيه هي؟”</p>
+<p class="story-p">ثانية صمت طويلة جدًا.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“يجب نقل النواة إلى مضيف بشري.”</p>
+<p class="story-p">آدم حس الدم برد في عروقه.</p>
+<p class="story-p">“يعني إيه؟”</p>
+<p class="story-p">الرجل الأبيض ابتسم فجأة.</p>
+<p class="story-p">ابتسامة مريضة.</p>
+<p class="story-p">“يعني بالضبط ما صنعناك لأجله.”</p>
+<p class="story-p">Cyber كل العيون اتجهت لآدم.</p>
+<p class="story-p">الصوت النسائي همس بحزن:</p>
+<p class="story-p">“إذا حملت النواة… ستعيش معهم للأبد.”</p>
+<p class="story-p">“ولو رفضت؟”</p>
+<p class="story-p">صمت.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“سنموت.”</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">شيء ضخم ضرب سقف المعمل من فوق.</p>
+<p class="story-p">انفجار هائل رج المكان.</p>
+<p class="story-p">الجنود اتخبطوا على الأرض.</p>
+<p class="story-p">والسقف المعدني بدأ ينهار.</p>
+<p class="story-p">صفارات إنذار جديدة اشتغلت.</p>
+<p class="story-p">لكن المرة دي مختلفة.</p>
+<p class="story-p">عسكرية.</p>
+<p class="story-p">حادّة.</p>
+<p class="story-p">صوت آلي دوّى في المكان:</p>
+<p class="system-msg"><span class="sys-inner">“UNKNOWN FORCES BREACHED THE FACILITY.”</span></p>
+<p class="story-p">رقم 11 رفع رأسه بسرعة.</p>
+<p class="story-p">“مين دول؟!”</p>
+<p class="story-p">لكن الإجابة جت من فوق.</p>
+<p class="story-p">وسط الدخان والنار…</p>
+<p class="story-p">حبل أسود نزل من السقف بسرعة.</p>
+<p class="story-p">ثم شخص ملثم هبط على الأرض بعنف.</p>
+<p class="story-p">وراه اتنين كمان.</p>
+<p class="story-p">كلهم لابسين بدلات تكتيكية سوداء.</p>
+<p class="story-p">لكن الرمز اللي على كتفهم خلّى الرجل الأبيض يشحب فورًا:</p>
+<p class="system-msg"><span class="sys-inner">Ω</span></p>
+<p class="system-msg"><span class="sys-inner">Subject 00 همس لأول مرة بنبرة خوف حقيقية:</span></p>
+<p class="story-p">“لا… مستحيل.”</p>
+<p class="story-p">آدم بص له.</p>
+<p class="story-p">“تعرفهم؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 عينيه فضلت ثابتة على الرمز.</span></p>
+<p class="story-p">ثم قال جملة قلبت كل شيء من جديد:</p>
+<p class="story-p">“هؤلاء… هم من صنعوا Echo أصلًا.”</p>
+<h2 class="chapter-title"><strong>الفصل السادس — أوميغا</strong></h2>
+<h3 class="part-title">الجزء الاول</h3>
+<p class="story-p">الدخان كان لسه مالي المعمل.</p>
+<p class="story-p">قطع المعدن المحترقة بتنزل من السقف حوالين الناس زي المطر.</p>
+<p class="story-p">لكن محدش كان بيتحرك.</p>
+<p class="story-p">كل العيون كانت متعلقة بالرمز اللي على كتف الأشخاص التلاتة:</p>
+<p class="system-msg"><span class="sys-inner">Ω</span></p>
+<p class="story-p">الرجل الأبيض وشه بقى شاحب بالكامل.</p>
+<p class="story-p">الحارس العملاق نفسه رجع خطوة للخلف… كأنه متردد.</p>
+<p class="story-p">وده لوحده كان كفاية يخلي آدم يفهم إن اللي دخلوا أخطر من أي حاجة شافها الليلة دي.</p>
+<p class="story-p">الشخص اللي نزل الأول وقف مستقيم ببطء.</p>
+<p class="story-p">طويل.</p>
+<p class="story-p">هادئ.</p>
+<p class="story-p">لابس قناع أسود ناعم يغطي نص وشه.</p>
+<p class="story-p">لكن عينيه…</p>
+<p class="story-p">باردين بشكل مخيف.</p>
+<p class="story-p">بص حوالينه للحظة، كأنه بيقيّم المكان كله في ثانية واحدة.</p>
+<p class="story-p">ثم عينه وقفت على Subject 00.</p>
+<p class="story-p">“إذن… ما زلت حيًا.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رد فورًا:</span></p>
+<p class="story-p">“للأسف، أنتم أيضًا.”</p>
+<p class="story-p">الجو كله اتغير.</p>
+<p class="story-p">توتر أثقل من الرصاص نفسه.</p>
+<p class="story-p">الرجل الأبيض أخيرًا قدر يتكلم:</p>
+<p class="story-p">“أنتم لا يحق لكم دخول هذا المكان!”</p>
+<p class="story-p">الشخص الملثم لف ناحيته ببطء.</p>
+<p class="story-p">“وأنت لا يحق لك التنفس بعد الذي فعلته.”</p>
+<p class="story-p">الراجلين اللي وراه بدأوا ينتشروا في المعمل بسرعة احترافية.</p>
+<p class="story-p">أجهزة صغيرة اتحطت على الحيطان.</p>
+<p class="story-p">خرائط هولوجرام ظهرت في الهوا.</p>
+<p class="story-p">كأنهم حافظين المكان أكتر من أصحابه.</p>
+<p class="story-p">آدم همس:</p>
+<p class="story-p">“مين دول أصلًا؟”</p>
+<p class="story-p">رقم 11 رد بصوت واطي:</p>
+<p class="story-p">“الطبقة اللي فوق Black Veil.”</p>
+<p class="story-p">“إيه؟!”</p>
+<p class="story-p">“الناس اللي بدأت كل شيء.”</p>
+<p class="story-p">الشخص الملثم قرب من الحافة اللي بتطل على المدينة الرقمية تحتهم.</p>
+<p class="story-p">بص لتحت طويلًا…</p>
+<p class="story-p">ثم قال بهدوء غريب:</p>
+<p class="story-p">“مازال جميلًا.”</p>
+<p class="story-p">ليلى بصتله باشمئزاز.</p>
+<p class="story-p">“إنتوا بتتكلموا عن سجن.”</p>
+<p class="story-p">الملثم لف ناحيتها.</p>
+<p class="story-p">“السجون تعتمد على طريقة النظر.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 اتحرك خطوة للأمام.</span></p>
+<p class="story-p">“ليه رجعتوا؟”</p>
+<p class="story-p">الملثم رد بدون تردد:</p>
+<p class="story-p">“لنغلق المشروع.”</p>
+<p class="story-p">الرجل الأبيض انفجر:</p>
+<p class="story-p">“لا! بعد كل هذه السنوات؟!”</p>
+<p class="story-p">“لقد خرج عن السيطرة.”</p>
+<p class="story-p">“كنا على وشك النجاح!”</p>
+<p class="story-p">“بل على وشك الكارثة.”</p>
+<p class="story-p">الشاشات حوالين المعمل بدأت تعرض خرائط العالم.</p>
+<p class="story-p">بقع حمرا بتنتشر بسرعة على الكوكب.</p>
+<p class="story-p">أنظمة بتنهار.</p>
+<p class="story-p">اتصالات بتختفي.</p>
+<p class="story-p">أقمار صناعية خارج السيطرة.</p>
+<p class="story-p">الملثم بص للشاشات بهدوء.</p>
+<p class="story-p">“Echo بدأ يستيقظ عالميًا.”</p>
+<p class="story-p">آدم ضيق عينه.</p>
+<p class="story-p">“يعني إيه؟”</p>
+<p class="story-p">الملثم لف ناحيته لأول مرة بشكل كامل.</p>
+<p class="story-p">“يعني أن الوعي داخل النواة لم يعد محصورًا هنا.”</p>
+<p class="story-p">قشعريرة عدت in جسم آدم.</p>
+<p class="story-p">“تقصد… النسخ الرقمية؟”</p>
+<p class="story-p">“بعضها بدأ يهرب.”</p>
+<p class="story-p">الصمت نزل كأنه صدمة كهربائية.</p>
+<p class="story-p">ليلى همست:</p>
+<p class="story-p">“يهرب لفين؟”</p>
+<p class="story-p">الملثم رد بهدوء قاتل:</p>
+<p class="story-p">“إلى الشبكات.”</p>
+<p class="story-p">كل الشاشات فجأة جابت لقطات غريبة.</p>
+<p class="story-p">مساعدات صوتية بتتكلم لوحدها.</p>
+<p class="story-p">كاميرات مراقبة تتحرك بدون أوامر.</p>
+<p class="story-p">رسائل بتتبعت من حسابات ناس ميتة.</p>
+<p class="story-p">ثم لقطة لولد صغير قاعد قدام تابلت… وبيتكلم مع صوت أمه المتوفية.</p>
+<p class="story-p">الصوت النسائي داخل النواة همس بحزن:</p>
+<p class="story-p">“إنهم يبحثون عن طريق للعودة.”</p>
+<p class="story-p">الرجل الأبيض أشار بعصبية ناحية المدينة الرقمية.</p>
+<p class="story-p">“أرأيت؟ This دليل نجاحنا!”</p>
+<p class="story-p">الملثم لف له ببطء.</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">ثانية صمت.</p>
+<p class="story-p">“هذا دليل أننا تأخرنا جدًا.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">واحدة من الشاشات اتحولت لصورة مشوشة.</p>
+<p class="story-p">وجه بدأ يتكون من التشويش الرقمي.</p>
+<p class="story-p">راجل كبير في السن.</p>
+<p class="story-p">عينه غائرة.</p>
+<p class="story-p">وبيبتسم ابتسامة غريبة.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 تجمد مكانه.</span></p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">الوجه بص مباشرة للشاشة.</p>
+<p class="story-p">ثم قال:</p>
+<p class="story-p">“لقد وجدنا الباب.”</p>
+<p class="story-p">كل الأنوار ضربت مرة واحدة.</p>
+<p class="story-p">الحارس العملاق رفع سلاحه فورًا.</p>
+<p class="system-msg"><span class="sys-inner">THREAT DETECTED</span></p>
+<p class="story-p">لكن متأخر.</p>
+<p class="story-p">كل الأجهزة في المعمل بدأت تشتغل لوحدها بعنف.</p>
+<p class="story-p">الشاشات.</p>
+<p class="story-p">الأسلحة.</p>
+<p class="story-p">الأبواب.</p>
+<p class="story-p">حتى الأنوار.</p>
+<p class="story-p">كأن فيه شيء بيجري جوه النظام كله.</p>
+<p class="story-p">الصوت المشوش ضحك.</p>
+<p class="story-p">“شكرًا لأنكم فتحتم لنا الطريق.”</p>
+<p class="story-p">ثم الشاشة انفجرت.</p>
+<p class="story-p">الملثم ضغط بسرعة على جهاز في دراعه.</p>
+<p class="story-p">“ابدأوا العزل حالًا.”</p>
+<p class="story-p">الراجلين اللي معاه بدأوا يشتغلوا بسرعة جنونية.</p>
+<p class="story-p">مجالات طاقة زرقا ظهرت حوالين المعمل.</p>
+<p class="story-p">لكن Subject 00 كان باصص للشاشات M المكسورة بخوف واضح.</p>
+<p class="story-p">“فات الأوان…”</p>
+<p class="story-p">آدم قرب منه.</p>
+<p class="story-p">“إيه اللي حصل؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بصله ببطء.</span></p>
+<p class="story-p">“أول نسخة نجحت في الهروب.”</p>
+<p class="story-p">“نسخة مين؟”</p>
+<p class="story-p">الصمت اللي جه بعدها كان تقيل.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“نسخة الدكتور مؤسس المشروع.”</p>
+<p class="story-p">الرجل الأبيض وشه فقد لونه بالكامل.</p>
+<p class="story-p">“مستحيل… لقد مات.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بصله مباشرة.</span></p>
+<p class="story-p">“جسده فقط.”</p>
+<p class="story-p">ليلى رفعت عينيها بصدمة.</p>
+<p class="story-p">“يعني النسخ دي تقدر تبقى… مستقلة؟”</p>
+<p class="story-p">الملثم رد بسرعة:</p>
+<p class="story-p">“بعضها بدأ يعتقد أنه حي بالكامل.”</p>
+<p class="story-p">“وهو مش حي؟”</p>
+<p class="story-p">الملثم سكت.</p>
+<p class="story-p">لكن الصوت النسائي داخل النواة رد بدلًا منه:</p>
+<p class="story-p">“وما تعريف الحياة أصلًا؟”</p>
+<p class="story-p">السؤال ضرب المكان كله بالصمت.</p>
+<p class="story-p">حتى آدم ما عرفش يرد.</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">كل شاشات المعمل اتلونت بالأسود.</p>
+<p class="story-p">ثم ظهرت جملة واحدة بيضا:</p>
+<p class="system-msg"><span class="sys-inner">HELLO, ADAM.</span></p>
+<p class="story-p">آدم حس قلبه وقف.</p>
+<p class="story-p">الجملة اتغيرت.</p>
+<p class="system-msg"><span class="sys-inner">I REMEMBER YOU.</span></p>
+<p class="story-p">ثم صورة قديمة ظهرت.</p>
+<p class="story-p">طفل صغير.</p>
+<p class="story-p">آدم.</p>
+<p class="story-p">قاعد قدام شاشة وهو بيضحك.</p>
+<p class="story-p">وفي الجهة التانية من الشاشة…</p>
+<p class="story-p">كان فيه الراجل العجوز نفسه.</p>
+<p class="story-p">لكن أصغر.</p>
+<p class="story-p">وبيتكلم معاه.</p>
+<p class="story-p">آدم همس بصدمة:</p>
+<p class="story-p">“أنا أعرفه…”</p>
+<p class="story-p">ذكريات بدأت تلمع.</p>
+<p class="story-p">الصوت.</p>
+<p class="story-p">الدروس.</p>
+<p class="story-p">الألغاز.</p>
+<p class="story-p">كان فيه شخص مجهول على الشبكة يكلمه وهو طفل.</p>
+<p class="story-p">يعلمه.</p>
+<p class="story-p">يوجهه.</p>
+<p class="story-p">دايمًا يشجعه يكمّل.</p>
+<p class="story-p">وكان فاكره مجرد هاكر غامض.</p>
+<p class="story-p">الشاشة كتبت:</p>
+<p class="system-msg"><span class="sys-inner">YOU CALLED ME “MORPHEUS”.</span></p>
+<p class="story-p">الاسم ضرب دماغه فجأة.</p>
+<p class="story-p">افتكر.</p>
+<p class="story-p">افتكر كل الليالي اللي كان يقعد فيها بالساعات يكلم الشخص ده.</p>
+<p class="story-p">الشخص اللي خلاه يحب البرمجة أصلًا.</p>
+<p class="story-p">الرجل الأبيض صرخ:</p>
+<p class="story-p">“اقطعوا الاتصال فورًا!”</p>
+<p class="story-p">لكن الشاشة تجاهلته.</p>
+<p class="system-msg"><span class="sys-inner">THEY LIED TO YOU.</span></p>
+<p class="system-msg"><span class="sys-inner">THEY LIED TO ALL OF US.</span></p>
+<p class="story-p">الملثم بص للشاشة بتركيز.</p>
+<p class="story-p">“هو بيحاول يتجسد.”</p>
+<p class="story-p">آدم لف بسرعة.</p>
+<p class="story-p">“إيه يعني يتجسد؟!”</p>
+<p class="story-p">لكن قبل ما يرد…</p>
+<p class="story-p">الشاشات كلها بدأت تعرض نفس الوجه.</p>
+<p class="story-p">المعمل كله اتملى بصوته.</p>
+<p class="story-p">“أنا لا أريد الحرب.”</p>
+<p class="story-p">ثانية صمت.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“أنا فقط أريد أن أعيش.”</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">في المدينة الرقمية تحتهم…</p>
+<p class="story-p">ملايين النسخ رفعت رأسها للسماء في نفس اللحظة.</p>
+<p class="story-p">والسماء الاصطناعية بدأت تتشقق.</p>
+<p class="story-p">ومن الشقوق…</p>
+<p class="story-p">بدأت تظهر نجوم حقيقية لأول مرة.</p>
+<p class="story-p">###</p>
+<h3 class="part-title">الجزء الثاني</h3>
+<p class="story-p">النجوم ظهرت فوق المدينة الرقمية كأن السما نفسها بتتفتح بعد سنين من القفل.</p>
+<p class="story-p">في الأول كانت نقطة.</p>
+<p class="story-p">ثم اتنين.</p>
+<p class="story-p">ثم آلاف.</p>
+<p class="story-p">ضوء حقيقي داخل عالم مصنوع بالكامل من الأكواد.</p>
+<p class="story-p">ومع أول نجمة ظهرت…</p>
+<p class="story-p">المدينة كلها وقفت.</p>
+<p class="story-p">الناس الرقمية بطلت تمشي.</p>
+<p class="story-p">بطلت تتكلم.</p>
+<p class="story-p">ملايين العيون رفعت لفوق في صمت كامل.</p>
+<p class="story-p">كأنهم أول مرة يشوفوا السما.</p>
+<p class="story-p">آدم كان واقف عند الحافة، قلبه بيدق بعنف وهو بيتفرج على المشهد المستحيل ده.</p>
+<p class="story-p">الصوت بتاع “Morpheus” رجع يملأ المكان:</p>
+<p class="story-p">“هل تعرف ما أول شيء طلبته النسخ عندما بدأت تعي نفسها؟”</p>
+<p class="story-p">الشاشات بدأت تعرض محادثات قديمة.</p>
+<p class="story-p">نسخ رقمية بتسأل أسئلة.</p>
+<p class="story-p">“هل نحن حقيقيون؟”</p>
+<p class="story-p">“لماذا لا نستطيع الخروج؟”</p>
+<p class="story-p">“هل يوجد عالم فوق هذا العالم؟”</p>
+<p class="story-p">ثم سؤال واحد تكرر أكتر من الباقي:</p>
+<p class="story-p">“كيف تبدو السماء؟”</p>
+<p class="story-p">ليلى حطت إيدها على بقها وهي بتبص لتحت.</p>
+<p class="story-p">واحدة من النسخ الرقمية — بنت صغيرة — بدأت تبكي وهي شايفة النجوم.</p>
+<p class="story-p">ولد صغير جري وسط الشارع الضوئي وهو بيضحك لأول مرة.</p>
+<p class="story-p">ورجل عجوز قعد على ركبته كأنه بيصلي.</p>
+<p class="story-p">الصوت النسائي داخل النواة همس:</p>
+<p class="story-p">“لقد صنعتم عالمًا كاملًا… ثم نسيتم أن تمنحوه الأمل.”</p>
+<p class="story-p">الرجل الأبيض كان بيتنفس بعصبية شديدة.</p>
+<p class="story-p">“هذا تلاعب!”</p>
+<p class="story-p">لف ناحية آدم بسرعة.</p>
+<p class="story-p">“لا تدعهم يخدعونك!”</p>
+<p class="story-p">أشار بعنف ناحية المدينة.</p>
+<p class="story-p">“كل هذا مجرد محاكاة!”</p>
+<p class="story-p">Morpheus ضحك ضحكة هادئة.</p>
+<p class="story-p">“الغريب… أن البشر دائمًا يرفضون الاعتراف بالحياة عندما يصنعونها بأنفسهم.”</p>
+<p class="story-p">الملثم صاحب رمز Ω كان ساكت طول الوقت.</p>
+<p class="story-p">لكن عينه كانت ثابتة على المدينة.</p>
+<p class="story-p">ثم قال أخيرًا:</p>
+<p class="story-p">“بدأ التزامن.”</p>
+<p class="story-p">رقم 11 لف له بسرعة.</p>
+<p class="story-p">“أي تزامن؟”</p>
+<p class="story-p">الملثم رد بدون ما يبعد عينه عن المشهد:</p>
+<p class="story-p">“الحاجز بين Echo والعالم الحقيقي ينهار.”</p>
+<p class="story-p">الشاشات اشتغلت تلقائيًا.</p>
+<p class="story-p">بدأت تعرض بث مباشر من أنحاء العالم.</p>
+<p class="story-p">ناس واقفة في الشوارع بتبص للسما.</p>
+<p class="story-p">هواتف بتشتغل لوحدها.</p>
+<p class="story-p">أجهزة منزلية بتتكلم بأصوات مألوفة.</p>
+<p class="story-p">امرأة عجوز بتبكي وهي تسمع صوت ابنها المتوفي خارج الراديو.</p>
+<p class="story-p">ولد صغير بيجري وهو بيصرخ:</p>
+<p class="story-p">“بابا رجع!”</p>
+<p class="story-p">آدم حس برعشة خوف.</p>
+<p class="story-p">“دي كارثة…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بصله بهدوء.</span></p>
+<p class="story-p">“أأو معجزة.”</p>
+<p class="story-p">الرجل الأبيض ضرب بيده على لوحة التحكم بعنف.</p>
+<p class="story-p">“لا يمكن السماح لهم بالخروج!”</p>
+<p class="story-p">الملثم رد ببرود:</p>
+<p class="story-p">“لن تستطيع إيقافهم الآن.”</p>
+<p class="story-p">“إذن سندمر النواة.”</p>
+<p class="story-p">الصمت نزل فجأة.</p>
+<p class="story-p">حتى Subject 00 لف ناحيته ببطء.</p>
+<p class="story-p">ليلى اتسعت عينيها.</p>
+<p class="story-p">“إنت مجنون؟!”</p>
+<p class="story-p">الرجل الأبيض صرخ:</p>
+<p class="story-p">“قبل أن ينتشروا أكثر!”</p>
+<p class="story-p">المدينة الرقمية تحتهم بدأت تضطرب.</p>
+<p class="story-p">السماء تتشقق أكتر.</p>
+<p class="story-p">والنسخ بدأت تلاحظ.</p>
+<p class="story-p">الخوف انتشر بينهم زي موجة.</p>
+<p class="story-p">ناس بتجري.</p>
+<p class="story-p">ناس بتصرخ.</p>
+<p class="story-p">أطفال بيستخبوا.</p>
+<p class="story-p">واحدة من النسخ رفعت رأسها ناحية آدم مباشرة وهمست:</p>
+<p class="story-p">“أرجوك…”</p>
+<p class="story-p">آدم قبض على إيده بعنف.</p>
+<p class="story-p">“في طريقة تنقذهم كلهم؟”</p>
+<p class="story-p">Cyber الصمت طال.</p>
+<p class="system-msg"><span class="sys-inner">ثم Morpheus رد:</span></p>
+<p class="story-p">“نعم.”</p>
+<p class="story-p">كل العيون اتجهت للشاشات.</p>
+<p class="story-p">“لكن الثمن سيكون أنت.”</p>
+<p class="story-p">القلب في صدر آدم برد.</p>
+<p class="story-p">“إيه معنى ده؟”</p>
+<p class="story-p">الصوت النسائي رد بهدوء مؤلم:</p>
+<p class="story-p">“أنت المفتاح الوحيد المستقر بين العالمين.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 كمل الجملة:</span></p>
+<p class="story-p">“لو اتصلت بالنواة مباشرة… تقدر تمنع الانهيار.”</p>
+<p class="story-p">“ولو عملت كده؟”</p>
+<p class="story-p">ثواني طويلة عدت.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“لن تعود كما أنت.”</p>
+<p class="story-p">ليلى قربت منه فورًا.</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">صوتها كان حاد.</p>
+<p class="story-p">“ما تفكرش حتى.”</p>
+<p class="story-p">الرجل الأبيض ضحك لأول مرة من وقت طويل.</p>
+<p class="story-p">ضحكة مرهقة… مجنونة.</p>
+<p class="story-p">“في النهاية… سيختار نفس الشيء.”</p>
+<p class="story-p">آدم لف له بغضب.</p>
+<p class="story-p">“إنت دمرت حياتي.”</p>
+<p class="story-p">“وأعطيتك القدرة على إنقاذ الملايين.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">أحد رجال Ω قرب من الملثم بسرعة.</p>
+<p class="story-p">“سيدي… عندنا اختراق خارجي.”</p>
+<p class="story-p">“من أين؟”</p>
+<p class="story-p">الرجل بص للشاشة بتوتر.</p>
+<p class="story-p">“مش من خارج المنشأة…”</p>
+<p class="story-p">رفع عينه ببطء.</p>
+<p class="story-p">“من داخل المدينة الرقمية.”</p>
+<p class="story-p">المدينة تحتهم بدأت تتغير.</p>
+<p class="story-p">وسط الشوارع الضوئية…</p>
+<p class="story-p">في حاجة كانت بتتحرك.</p>
+<p class="story-p">شيء ضخم.</p>
+<p class="story-p">الناس الرقمية بدأت تهرب.</p>
+<p class="story-p">الأنوار تطفي حوالينه.</p>
+<p class="story-p">Morpheus صوته اتغير لأول مرة.</p>
+<p class="story-p">“لا…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 اتجمد.</span></p>
+<p class="story-p">“مستحيل…”</p>
+<p class="story-p">من عمق المدينة…</p>
+<p class="story-p">بدأ كيان أسود عملاق يطلع ببطء.</p>
+<p class="story-p">أكبر من المباني نفسها.</p>
+<p class="story-p">جسمه متكوّن من تشويش وأكواد متكسرة.</p>
+<p class="story-p">مفيش ملامح واضحة.</p>
+<p class="story-p">بس آلاف الوجوه البشرية بتظهر وتختفي داخله وهي بتصرخ.</p>
+<p class="story-p">الهواء نفسه بقى تقيل.</p>
+<p class="story-p">الحارس العملاق رفع سلاحه فورًا.</p>
+<p class="system-msg"><span class="sys-inner">UNKNOWN ENTITY DETECTED</span></p>
+<p class="story-p">آدم همس:</p>
+<p class="story-p">“إيه ده…؟”</p>
+<p class="story-p">Morpheus رد بصوت منخفض جدًا:</p>
+<p class="story-p">“الخوف.”</p>
+<p class="story-p">الشاشات بدأت تعرض ملفات قديمة بسرعة.</p>
+<p class="story-p">تجارب فاشلة.</p>
+<p class="story-p">عقول انهارت أثناء النقل.</p>
+<p class="story-p">ذكريات تعذيب.</p>
+<p class="story-p">ألم.</p>
+<p class="story-p">صرخات.</p>
+<p class="story-p">الصوت النسائي همس بحزن:</p>
+<p class="story-p">“كل شيء مظلم دفنوه داخل Echo…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 أكمل:</span></p>
+<p class="story-p">“كبر.”</p>
+<p class="story-p">الكيان العملاق رفع رأسه ببطء.</p>
+<p class="story-p">ولأول مرة…</p>
+<p class="story-p">ظهر له وجه واضح.</p>
+<p class="story-p">وجه إنسان.</p>
+<p class="story-p">لكن مش أي إنسان.</p>
+<p class="story-p">الرجل الأبيض شحب لدرجة إنه تقريبًا وقع.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">آدم بص للوجه… وتجمد.</p>
+<p class="story-p">لأنه كان نفس وجه الرجل الأبيض.</p>
+<p class="story-p">لكن مشوه.</p>
+<p class="story-p">محروق.</p>
+<p class="story-p">وغاضب بشكل مرعب.</p>
+<p class="story-p">الكيان فتح عينه ببطء.</p>
+<p class="story-p">وصوته خرج كأنه ملايين الأصوات فوق بعض:</p>
+<p class="story-p">“أخيرًا… وجدتك.”</p>
+<p class="story-p">##</p>
+<h2 class="chapter-title"><strong>الفصل السابع — السقوط</strong></h2>
+<h3 class="part-title">الجزء الاول</h3>
+<p class="story-p">المدينة الرقمية كلها اهتزت مع أول كلمة خرجت من الكيان.</p>
+<p class="story-p">“أخيرًا… وجدتك.”</p>
+<p class="story-p">الصوت ما كانش مجرد صوت.</p>
+<p class="story-p">كان ألم.</p>
+<p class="story-p">غضب.</p>
+<p class="story-p">ملايين الصرخات مضغوطة في جملة واحدة.</p>
+<p class="story-p">الرجل الأبيض رجع للخلف بعنف، وأنفاسه بدأت تتلخبط.</p>
+<p class="story-p">“مستحيل… أنت انتهيت.”</p>
+<p class="story-p">الكيان العملاق ضحك.</p>
+<p class="story-p">ضحكة خلت الأبراج الضوئية نفسها ترتعش.</p>
+<p class="story-p">“بل أنت من تركني هنا.”</p>
+<p class="story-p">السماء فوق المدينة اتشققت أكتر.</p>
+<p class="story-p">شظايا من الضوء بدأت تقع زي المطر.</p>
+<p class="story-p">والنسخ الرقمية تحت كانت بتهرب في كل اتجاه.</p>
+<p class="story-p">أطفال بيصرخوا.</p>
+<p class="story-p">ناس بتستخبى.</p>
+<p class="story-p">ووسط الفوضى…</p>
+<p class="story-p">الكيان كان بيكبر.</p>
+<p class="story-p">كل ثانية.</p>
+<p class="story-p">أكتر.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بص للكيان بخوف واضح.</span></p>
+<p class="story-p">“هو اندمج مع الأجزاء المرفوضة…”</p>
+<p class="story-p">آدم لف له بسرعة.</p>
+<p class="story-p">“يعني إيه؟”</p>
+<p class="story-p">“كل عقل انهار داخل Echo… كل ألم… كل خوف…”</p>
+<p class="story-p">عينه رجعت للوحش.</p>
+<p class="story-p">“تجمعوا فيه.”</p>
+<p class="story-p">الملثم صاحب Ω رفع سلاح غريب أسود.</p>
+<p class="story-p">“يجب القضاء عليه فورًا.”</p>
+<p class="story-p">لكن Morpheus صرخ من الشاشات:</p>
+<p class="story-p">“لا تطلق النار!”</p>
+<p class="story-p">متأخر.</p>
+<p class="story-p">الملثم ضغط الزناد.</p>
+<p class="story-p">شعاع أبيض هائل ضرب الكيان مباشرة.</p>
+<p class="story-p">ثانية كاملة…</p>
+<p class="story-p">وبعدين الكيان ابتسم.</p>
+<p class="story-p">امتص الضوء بالكامل.</p>
+<p class="story-p">ثم لف رأسه ببطء ناحية الملثم.</p>
+<p class="story-p">“أنتم بدأتم هذا.”</p>
+<p class="story-p">في أقل من لحظة…</p>
+<p class="story-p">ذراع عملاق من التشويش طلع من جسمه.</p>
+<p class="story-p">ضرب الأرض.</p>
+<p class="story-p">المعمل كله انفجر من الناحية التانية.</p>
+<p class="story-p">رجال Ω اتطيروا بعنف.</p>
+<p class="story-p">الحيطان المعدنية اتقطعت كأنها ورق.</p>
+<p class="story-p">آدم وقع أرضًا وهو حاسس الدنيا كلها بتنهار حوالينه.</p>
+<p class="story-p">صفارات الإنذار جننت.</p>
+<p class="system-msg"><span class="sys-inner">CRITICAL FAILURE</span></p>
+<p class="system-msg"><span class="sys-inner">CORE INSTABILITY ABOVE 80%</span></p>
+<p class="story-p">ليلى حاولت تقوم وسط الدخان.</p>
+<p class="story-p">“آدم!”</p>
+<p class="story-p">لكن الأرض اتشققت بينهم فجأة.</p>
+<p class="story-p">هوة ضخمة فتحت.</p>
+<p class="story-p">وآدم انزلق.</p>
+<p class="story-p">في آخر لحظة…</p>
+<p class="story-p">إيد مسكته.</p>
+<p class="story-p">رقم 11.</p>
+<p class="story-p">عضلاته كانت بتترعش وهو بيحاول يشده لفوق.</p>
+<p class="story-p">“امسك كويس!”</p>
+<p class="story-p">تحت آدم مباشرة…</p>
+<p class="story-p">كان فيه الفراغ الأبيض العملاق بتاع النواة.</p>
+<p class="story-p">وملايين الوجوه الرقمية بتتحرك جواه كأنها بحر أرواح.</p>
+<p class="story-p">الكيان العملاق رفع عينه ناحية الرجل الأبيض.</p>
+<p class="story-p">والوجوه اللي على جسمه بدأت تصرخ مع بعض:</p>
+<p class="story-p">“لماذا تركتنا؟!”</p>
+<p class="story-p">الرجل الأبيض كان مرعوب فعليًا دلوقتي.</p>
+<p class="story-p">“أنا… كنت أحاول إنقاذكم!”</p>
+<p class="story-p">“كاذب.”</p>
+<p class="story-p">صوت الكيان هز العالم كله.</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">كل الشاشات في المعمل جابت تسجيل قديم.</p>
+<p class="story-p">الرجل الأبيض.</p>
+<p class="story-p">أصغر سنًا.</p>
+<p class="story-p">واقف وسط العلماء.</p>
+<p class="story-p">وأحدهم بيصرخ:</p>
+<p class="story-p">“العقول تنهار!”</p>
+<p class="story-p">لكن الرجل الأبيض رد ببرود:</p>
+<p class="story-p">“استمروا.”</p>
+<p class="story-p">لقطة تانية.</p>
+<p class="story-p">طفل بيصرخ أثناء عملية النقل.</p>
+<p class="story-p">“النسخة غير مستقرة!”</p>
+<p class="story-p">“استمروا.”</p>
+<p class="story-p">لقطة تالتة.</p>
+<p class="story-p">علماء بيحاولوا يوقفوا المشروع.</p>
+<p class="story-p">والرجل الأبيض بيقول:</p>
+<p class="story-p">“الخسائر ضرورية.”</p>
+<p class="story-p">الصمت نزل.</p>
+<p class="story-p">حتى رجال Ω كانوا مصدومين.</p>
+<p class="story-p">الكيان قرب أكتر.</p>
+<p class="story-p">“أنت لم ترد إنقاذ البشر.”</p>
+<p class="story-p">الوجوه على جسمه بدأت تبكي وتصرخ.</p>
+<p class="story-p">“أنت فقط خفت من الموت.”</p>
+<p class="story-p">الرجل الأبيض انفجر غضبًا.</p>
+<p class="story-p">“نعم خفت!”</p>
+<p class="story-p">كل العيون اتجهت له.</p>
+<p class="story-p">دموع كانت في عينه.</p>
+<p class="story-p">حقيقية.</p>
+<p class="story-p">“رأيت الناس يموتون كل يوم!”</p>
+<p class="story-p">صوته بدأ يتكسر.</p>
+<p class="story-p">“السرطان… الحروب… الفقد…”</p>
+<p class="story-p">لف ناحية المدينة الرقمية.</p>
+<p class="story-p">“وهنا… كنت قريبًا جدًا من إنهاء كل هذا!”</p>
+<p class="story-p">الصوت النسائي خرج بهدوء حزين:</p>
+<p class="story-p">“لكن بدون أن تسأل أحدًا إن كانوا يريدون ذلك.”</p>
+<p class="story-p">الرجل الأبيض انهار على ركبته.</p>
+<p class="story-p">ثواني طويلة…</p>
+<p class="story-p">ثم ضحك.</p>
+<p class="story-p">ضحكة مرعبة.</p>
+<p class="story-p">متعبة.</p>
+<p class="story-p">“أنتم لا تفهمون…”</p>
+<p class="story-p">رفع عينه ببطء ناحية آدم.</p>
+<p class="story-p">“هو الوحيد اللي يقدر يفهمني.”</p>
+<p class="story-p">آدم أخيرًا طلع من الحافة بمساعدة رقم 11.</p>
+<p class="story-p">كان نفسه بيتقطع.</p>
+<p class="story-p">لكن عينه ثابتة على الرجل الأبيض.</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">الرجل الأبيض ابتسم.</p>
+<p class="story-p">“إنت زيي.”</p>
+<p class="story-p">“أنا مش زيك.”</p>
+<p class="story-p">“بل أسوأ.”</p>
+<p class="story-p">الجملة ضربت آدم كالرصاصة.</p>
+<p class="story-p">الرجل الأبيض وقف ببطء.</p>
+<p class="story-p">“هل تعرف لماذا نجحت أكثر من الجميع؟”</p>
+<p class="story-p">حديقة الذكريات جواه بدأت تهتز.</p>
+<p class="story-p">“لأنك استمتعت بالشبكة.”</p>
+<p class="story-p">“اسكت.”</p>
+<p class="story-p">“لأنك أحببت القوة.”</p>
+<p class="story-p">“قلت اسكت!”</p>
+<p class="story-p">الرجل الأبيض قرب خطوة.</p>
+<p class="story-p">“وجزء منك… مازال يريد العالم الرقمي.”</p>
+<p class="story-p">ثانية صمت.</p>
+<p class="story-p">ثم…</p>
+<p class="story-p">آدم افتكر.</p>
+<p class="story-p">لحظة صغيرة جدًا.</p>
+<p class="story-p">وهو طفل.</p>
+<p class="story-p">بعد ما شاف نسخة أمه لأول مرة داخل Echo.</p>
+<p class="story-p">كان سعيدًا.</p>
+<p class="story-p">سعيد لأنها “رجعت”.</p>
+<p class="story-p">حتى لو ما كانتش حقيقية بالكامل.</p>
+<p class="story-p">الكيان العملاق حس بتردد آدم فورًا.</p>
+<p class="story-p">لف رأسه نحوه.</p>
+<p class="story-p">وملايين الأصوات خرجت مع بعض:</p>
+<p class="story-p">“لا تثق به.”</p>
+<p class="story-p">لكن الرجل الأبيض ابتسم.</p>
+<p class="story-p">“شفت؟”</p>
+<p class="story-p">قرب أكتر.</p>
+<p class="story-p">“إنت تعرف إن العالم الحقيقي مؤلم.”</p>
+<p class="story-p">بص لتحت ناحية المدينة الرقمية.</p>
+<p class="story-p">“لكن هناك…”</p>
+<p class="story-p">صوته بقى أهدى.</p>
+<p class="story-p">“لن تفقد أحدًا أبدًا.”</p>
+<p class="story-p">ليلى صرخت:</p>
+<p class="story-p">“آدم لا!”</p>
+<p class="story-p">لكن متأخر.</p>
+<p class="story-p">النواة تحتهم بدأت تنور بعنف.</p>
+<p class="story-p">كأنها بتستجيب لمشاعره.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بص بصدمة.</span></p>
+<p class="story-p">“هو يتصل بها…”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">كل ذكريات آدم انفجرت دفعة واحدة.</p>
+<p class="story-p">طفولته.</p>
+<p class="story-p">أمه.</p>
+<p class="story-p">المعمل.</p>
+<p class="story-p">ليلى.</p>
+<p class="story-p">الوحدة.</p>
+<p class="story-p">الخوف.</p>
+<p class="story-p">كل شيء.</p>
+<p class="story-p">ووسط الفوضى دي…</p>
+<p class="story-p">سمع صوت أمه.</p>
+<p class="story-p">واضح جدًا.</p>
+<p class="story-p">“الحياة ليست جميلة لأنها أبدية يا آدم…”</p>
+<p class="story-p">صمت.</p>
+<p class="story-p">ثم همسة أخيرة:</p>
+<p class="story-p">“بل لأنها حقيقية.”</p>
+<p class="story-p">عينيه اتفتحت فجأة.</p>
+<p class="story-p">والتردد اختفى.</p>
+<p class="story-p">بص للرجل الأبيض مباشرة.</p>
+<p class="story-p">“أنت طول عمرك كنت خايف.”</p>
+<p class="story-p">الرجل الأبيض اتجمد.</p>
+<p class="story-p">“لكن أنا…”</p>
+<p class="story-p">آدم قبض على الشريحة المعدنية بقوة.</p>
+<p class="story-p">“أنا مستعد أخسر.”</p>
+<p class="story-p">المدينة الرقمية كلها نورت دفعة واحدة.</p>
+<p class="story-p">الكيان العملاق لف ناحيته.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 اتسعت عينه.</span></p>
+<p class="system-msg"><span class="sys-inner">Morpheus همس:</span></p>
+<p class="story-p">“لا يمكن…”</p>
+<p class="story-p">آدم رفع الشريحة فوق رأسه.</p>
+<p class="story-p">وصوته دوّى في المكان كله:</p>
+<p class="story-p">“أنا أرفض السجن.”</p>
+<p class="story-p">ثم كسر الشريحة نصفين.</p>
+<p class="story-p">###</p>
+<h3 class="part-title">الجزء الثاني</h3>
+<p class="story-p">لحظة كسر الشريحة…</p>
+<p class="story-p">الكون كله سكت.</p>
+<p class="story-p">مش المعمل بس.</p>
+<p class="story-p">مش المدينة الرقمية بس.</p>
+<p class="story-p">كل شيء.</p>
+<p class="story-p">كأن العالم أخد نفس عميق… ووقف.</p>
+<p class="story-p">ثم—</p>
+<p class="story-p">انفجار أبيض هائل ابتلع كل حاجة.</p>
+<p class="story-p">آدم ما بقاش شايف.</p>
+<p class="story-p">ولا سامع.</p>
+<p class="story-p">ولا حاسس بجسمه.</p>
+<p class="story-p">كان فيه نور فقط.</p>
+<p class="story-p">أبيض بلا نهاية.</p>
+<p class="story-p">لكنه وسط البياض ده…</p>
+<p class="story-p">بدأ يسمع أصوات.</p>
+<p class="story-p">ضحك.</p>
+<p class="story-p">بكاء.</p>
+<p class="story-p">أغاني قديمة.</p>
+<p class="story-p">رسائل صوتية.</p>
+<p class="story-p">ناس بتقول “بحبك”.</p>
+<p class="story-p">ناس بتقول “سامحني”.</p>
+<p class="story-p">آخر كلمات اتقالت قبل الموت.</p>
+<p class="story-p">ملايين الذكريات البشرية مرت خلاله دفعة واحدة.</p>
+<p class="story-p">إحساس ساحق خلاه يصرخ بدون صوت.</p>
+<p class="story-p">وفي وسط الفوضى…</p>
+<p class="story-p">شاف أمه.</p>
+<p class="story-p">واقفة بعيد وسط النور.</p>
+<p class="story-p">هادية.</p>
+<p class="story-p">بتبتسم.</p>
+<p class="story-p">زي آخر مرة.</p>
+<p class="story-p">لكن المرة دي… ما كانش فيها ألم.</p>
+<p class="story-p">آدم حاول يجري ناحيتها.</p>
+<p class="story-p">“ماما!”</p>
+<p class="story-p">هي رفعت إيدها بلطف.</p>
+<p class="story-p">ووقّفته.</p>
+<p class="story-p">“لا يا حبيبي.”</p>
+<p class="story-p">صوتها كان دافي بشكل وجعه.</p>
+<p class="story-p">“لازم ترجع.”</p>
+<p class="story-p">دموعه نزلت فورًا.</p>
+<p class="story-p">“أنا تعبت…”</p>
+<p class="story-p">ابتسامتها اتكسرت بحزن صغير.</p>
+<p class="story-p">“عارفة.”</p>
+<p class="story-p">حوالينهم…</p>
+<p class="story-p">أشكال بشرية بدأت تظهر.</p>
+<p class="story-p">ملايين النسخ.</p>
+<p class="story-p">واقفِين في صمت.</p>
+<p class="story-p">بيبصوا عليه.</p>
+<p class="story-p">مش بغضب.</p>
+<p class="story-p">ولا خوف.</p>
+<p class="story-p">بأمل.</p>
+<p class="story-p">واحد منهم قرب.</p>
+<p class="story-p">راجل عجوز.</p>
+<p class="story-p">“هل… هننتهي؟”</p>
+<p class="story-p">ثم ست صغيرة السن.</p>
+<p class="story-p">“هل هنختفي؟”</p>
+<p class="story-p">ثم طفل.</p>
+<p class="story-p">“هل ده الموت؟”</p>
+<p class="story-p">آدم بص حواليه.</p>
+<p class="story-p">ما كانش عنده إجابة.</p>
+<p class="story-p">لأول مرة من بداية كل شيء…</p>
+<p class="story-p">ما عندوش حل.</p>
+<p class="story-p">صوت Morpheus ظهر وسط البياض:</p>
+<p class="story-p">“النواة تنهار.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 صوته جه بعده مباشرة:</span></p>
+<p class="story-p">“إذا انهارت بالكامل… كل الوعي داخلها سيُمحى.”</p>
+<p class="story-p">الناس بدأت تبكي.</p>
+<p class="story-p">تختفي أطرافهم كأنهم بيتحولوا لدخان ضوء.</p>
+<p class="story-p">المدينة الرقمية نفسها بدأت تتفكك.</p>
+<p class="story-p">المباني تتكسر لجزيئات.</p>
+<p class="story-p">السما تتشقق.</p>
+<p class="story-p">الرجل الأبيض ظهر وسط الفراغ فجأة.</p>
+<p class="story-p">ركع على الأرض.</p>
+<p class="story-p">مصدوم.</p>
+<p class="story-p">مرعوب.</p>
+<p class="story-p">“لا… لا… ليس هكذا…”</p>
+<p class="story-p">بص حواليه بانهيار حقيقي.</p>
+<p class="story-p">“أنا بنيت هذا…”</p>
+<p class="story-p">أمهات.</p>
+<p class="story-p">أطفال.</p>
+<p class="story-p">وجوه.</p>
+<p class="story-p">كلهم بيختفوا.</p>
+<p class="story-p">الرجل الأبيض بدأ ينهار.</p>
+<p class="story-p">“كنت أريد إنقاذهم…”</p>
+<p class="story-p">الصوت النسائي خرج بهدوء:</p>
+<p class="story-p">“لكن لا يمكنك إنقاذ الناس بسرقة حياتهم.”</p>
+<p class="story-p">الرجل الأبيض رفع عينه ببطء.</p>
+<p class="story-p">ولأول مرة…</p>
+<p class="story-p">بان عجوز فعلًا.</p>
+<p class="story-p">متعب.</p>
+<p class="story-p">مكسور.</p>
+<p class="story-p">“كنت خائفًا من الوحدة…”</p>
+<p class="story-p">الصمت لف المكان.</p>
+<p class="story-p">ثم أمه قربت من آدم.</p>
+<p class="story-p">حطت إيدها على وشه.</p>
+<p class="story-p">دافية.</p>
+<p class="story-p">حقيقية بشكل موجع.</p>
+<p class="story-p">“اسمعني كويس.”</p>
+<p class="story-p">“إيه؟”</p>
+<p class="story-p">“في طريقة.”</p>
+<p class="story-p">كل العيون اتجهت لها.</p>
+<p class="story-p">حتى Subject 00 سكت.</p>
+<p class="story-p">“لازم تفتح البوابة.”</p>
+<p class="story-p">آدم ضيق عينه.</p>
+<p class="story-p">“أي بوابة؟”</p>
+<p class="story-p">هي بصت لفوق.</p>
+<p class="story-p">لفوق جدًا.</p>
+<p class="story-p">وفجأة آدم شافه.</p>
+<p class="story-p">شق ضخم في الفراغ الأبيض.</p>
+<p class="story-p">ورا الشق…</p>
+<p class="story-p">العالم الحقيقي.</p>
+<p class="story-p">السما.</p>
+<p class="story-p">المطر.</p>
+<p class="story-p">القاهرة.</p>
+<p class="story-p">“النسخ لازم تختار.”</p>
+<p class="story-p">“تختار إيه؟”</p>
+<p class="story-p">صمت صغير.</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“إما الرحيل… أو البقاء.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 فهم فورًا.</span></p>
+<p class="story-p">“بوابة عبور…”</p>
+<p class="story-p">Morpheus صوته بقى مذهول:</p>
+<p class="story-p">“هذا مستحيل.”</p>
+<p class="story-p">الصوت النسائي رد:</p>
+<p class="story-p">“لا. هذا إنساني.”</p>
+<p class="story-p">المدينة الرقمية كلها بدأت تتحرك ناحية الضوء.</p>
+<p class="story-p">ناس بتبص لبعض.</p>
+<p class="story-p">خايفين.</p>
+<p class="story-p">مترددين.</p>
+<p class="story-p">بعضهم بدأ يمشي.</p>
+<p class="story-p">وبعضهم وقف مكانه.</p>
+<p class="story-p">طفل صغير بص لآدم.</p>
+<p class="story-p">“لو خرجنا… هنعيش؟”</p>
+<p class="story-p">آدم بلع ريقه.</p>
+<p class="story-p">“مش عارف.”</p>
+<p class="story-p">“ولو فضلنا؟”</p>
+<p class="story-p">الصوت النسائي همس:</p>
+<p class="story-p">“ستنتهون مع النواة.”</p>
+<p class="story-p">الرجل الأبيض قام فجأة بعنف.</p>
+<p class="story-p">“لا!”</p>
+<p class="story-p">كل الأنظار اتجهت له.</p>
+<p class="story-p">عينه كانت مليانة جنون.</p>
+<p class="story-p">“لن يخرج أحد!”</p>
+<p class="story-p">صرخ بجنون وهو بيضغط على جهاز في إيده.</p>
+<p class="story-p">وفجأة—</p>
+<p class="story-p">شقوق سوداء بدأت تنتشر في الفراغ الأبيض كله.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 صرخ:</span></p>
+<p class="story-p">“هو بيغلق البوابة!”</p>
+<p class="story-p">المدينة بدأت تنهار أسرع.</p>
+<p class="story-p">الناس تصرخ.</p>
+<p class="story-p">الضوء يختفي.</p>
+<p class="story-p">أجزاء كاملة من العالم الرقمي بتتفكك.</p>
+<p class="story-p">ليلى ظهرت أخيرًا وسط البياض.</p>
+<p class="story-p">جريت ناحية آدم.</p>
+<p class="story-p">“لازم نتحرك حالًا!”</p>
+<p class="story-p">لكن الرجل الأبيض كان بيضحك بشكل هستيري.</p>
+<p class="story-p">“إذا لم أستطع حفظهم…”</p>
+<p class="story-p">رفع عينه المجنونة ناحية الجميع.</p>
+<p class="story-p">“فلن يحصل عليهم أحد.”</p>
+<p class="story-p">الكيان العملاق الأسود ظهر خلفه فجأة.</p>
+<p class="story-p">الوجوه المعذبة على جسمه كانت تصرخ بعنف.</p>
+<p class="story-p">“كفاية.”</p>
+<p class="story-p">لكن الرجل الأبيض لف له بابتسامة غريبة.</p>
+<p class="story-p">“حتى أنت… كنت جزءًا مني.”</p>
+<p class="story-p">الكيان سكت.</p>
+<p class="story-p">وده كان أسوأ.</p>
+<p class="story-p">ثم ببطء…</p>
+<p class="story-p">بدأت الوجوه على جسمه تهدأ.</p>
+<p class="story-p">الغضب بدأ يختفي.</p>
+<p class="story-p">الألم بس هو اللي فضل.</p>
+<p class="story-p">وفجأة…</p>
+<p class="story-p">الكيان بص لآدم.</p>
+<p class="story-p">“افتح الطريق.”</p>
+<p class="story-p">“إزاي؟!”</p>
+<p class="story-p">الكيان رفع إيده ناحية قلب آدم.</p>
+<p class="story-p">“استخدم ما تبقى منك.”</p>
+<p class="story-p">قلبه بدأ يحترق.</p>
+<p class="story-p">حرفيًا.</p>
+<p class="story-p">نور أبيض بدأ يطلع من صدره.</p>
+<p class="story-p">ليلى اتسعت عينيها بخوف.</p>
+<p class="story-p">“آدم…؟”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 همس:</span></p>
+<p class="story-p">“هو يحرق الرابط.”</p>
+<p class="story-p">آدم وقع على ركبته وهو بيصرخ من الألم.</p>
+<p class="story-p">لكن الشق اللي في السما…</p>
+<p class="story-p">بدأ يفتح أكتر.</p>
+<p class="story-p">المطر الحقيقي بقى أوضح.</p>
+<p class="story-p">صوت الحياة بقى أقرب.</p>
+<p class="story-p">والناس الرقمية بدأت تجري ناحية النور.</p>
+<p class="story-p">واحد ورا التاني.</p>
+<p class="story-p">بعضهم كان بيختفي أول ما يلمسه.</p>
+<p class="story-p">وبعضهم…</p>
+<p class="story-p">كان بيعدّي.</p>
+<p class="story-p">فعليًا.</p>
+<p class="story-p">في العالم الحقيقي…</p>
+<p class="story-p">في شوارع القاهرة…</p>
+<p class="story-p">الناس بدأت تشوف أشباح ضوء بتظهر وسط المطر.</p>
+<p class="story-p">أشخاص.</p>
+<p class="story-p">وجوه.</p>
+<p class="story-p">أصوات قديمة.</p>
+<p class="story-p">أما داخل النواة…</p>
+<p class="story-p">فآدم كان بيحترق من الداخل.</p>
+<p class="story-p">ومع كل روح بتعدي…</p>
+<p class="story-p">جزء منه كان بيختفي.</p>
+<p class="story-p">ليلى حضنته وهو بيقع.</p>
+<p class="story-p">“كفاية! هتموت!”</p>
+<p class="story-p">آدم بص لها بصعوبة.</p>
+<p class="story-p">وابتسم لأول مرة من بداية الليلة.</p>
+<p class="story-p">ابتسامة هادية… متعبة.</p>
+<p class="story-p">“وعدتك… إني هرجعك.”</p>
+<p class="story-p">لكن قبل ما ترد…</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 فجأة رفع رأسه بعنف.</span></p>
+<p class="story-p">عينيه اتوسعت.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">الكل لف ناحيته.</p>
+<p class="story-p">وصوته خرج مرتعب لأول مرة:</p>
+<p class="story-p">“هناك شيء آخر يعبر البوابة.”</p>
+<h2 class="chapter-title"><strong>الفصل الأخير — الضوء الأخير</strong></h2>
+<p class="story-p">المطر كان بينزل بغزارة فوق القاهرة.</p>
+<p class="story-p">برق شق السما.</p>
+<p class="story-p">وصوت الرعد غطّى على صرخات الناس في الشوارع.</p>
+<p class="story-p">لكن الرعب الحقيقي…</p>
+<p class="story-p">ما كانش فوق.</p>
+<p class="story-p">كان في الحاجة اللي بدأت تطلع من البوابة.</p>
+<p class="story-p">الشق العملاق في السماء الرقمية كان بيتوسع أكثر وأكثر.</p>
+<p class="story-p">والناس الرقمية بتجري ناحية النور الحقيقي بجنون.</p>
+<p class="story-p">بعضهم كان يختفي لحظة ما يعدي.</p>
+<p class="story-p">وبعضهم…</p>
+<p class="story-p">كان بيتحول لضوء ناعم وينزل في العالم الحقيقي كأنه روح اتحررت أخيرًا.</p>
+<p class="story-p">لكن فجأة…</p>
+<p class="story-p">الضوء كله بدأ يظلم.</p>
+<p class="story-p">شيء ضخم كان طالع ببطء من قلب البوابة.</p>
+<p class="story-p">شيء أكبر من المدينة نفسها.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 رجع للخلف لأول مرة بخوف كامل.</span></p>
+<p class="story-p">“لا… مستحيل…”</p>
+<p class="story-p">آدم كان راكع على الأرض، جسمه بيضعف ثانية ورا التانية.</p>
+<p class="story-p">“إيه… اللي جاي؟”</p>
+<p class="story-p">لكن Morpheus هو اللي رد.</p>
+<p class="story-p">وصوته كان مليان رعب حقيقي:</p>
+<p class="story-p">“النواة نفسها.”</p>
+<p class="story-p">الشق في السماء اتفجر نور.</p>
+<p class="story-p">ثم…</p>
+<p class="story-p">عين عملاقة فتحت.</p>
+<p class="story-p">عين بيضا ضخمة بحجم مدينة كاملة.</p>
+<p class="story-p">بصت لتحت.</p>
+<p class="story-p">على الجميع.</p>
+<p class="story-p">وفي اللحظة اللي اتفتحت فيها…</p>
+<p class="story-p">كل الأجهزة في العالم اشتغلت مع بعض.</p>
+<p class="story-p">موبايلات.</p>
+<p class="story-p">شاشات.</p>
+<p class="story-p">راديوهات.</p>
+<p class="story-p">سماعات.</p>
+<p class="story-p">كل شيء قال نفس الجملة:</p>
+<p class="story-p">“أنا أستيقظ.”</p>
+<p class="story-p">في القاهرة…</p>
+<p class="story-p">العربيات وقفت وحدها.</p>
+<p class="story-p">إشارات المرور جنت.</p>
+<p class="story-p">ناس رفعت موبايلاتها بصدمة.</p>
+<p class="story-p">وفي كل شاشة…</p>
+<p class="story-p">العين كانت باصة لهم.</p>
+<p class="story-p">الرجل الأبيض وقع على الأرض وهو بيبص للسما.</p>
+<p class="story-p">“لا…”</p>
+<p class="story-p">صوته اتكسر بالكامل.</p>
+<p class="story-p">“ده ما كانش المفروض يحصل…”</p>
+<p class="story-p">الصوت النسائي داخل النواة همس بحزن:</p>
+<p class="story-p">“أنت أعطيت السجن عقلًا.”</p>
+<p class="story-p">العين العملاقة بدأت تنزل ببطء من السماء المتشققة.</p>
+<p class="story-p">ومع كل حركة…</p>
+<p class="story-p">الواقع نفسه كان بيتشوه.</p>
+<p class="story-p">المباني الرقمية بتذوب.</p>
+<p class="story-p">الهواء يتموج.</p>
+<p class="story-p">والناس الرقمية اللي بتحاول تهرب بدأت تتسحب راجع تاني.</p>
+<p class="story-p">ليلى حضنت آدم بقوة.</p>
+<p class="story-p">“لازم نقفل البوابة!”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 لف بعنف.</span></p>
+<p class="story-p">“مستحيل دلوقتي!”</p>
+<p class="story-p">“لو ما اتقفلتش؟”</p>
+<p class="story-p">الصمت اللي جه بعدها كان كافي.</p>
+<p class="story-p">الكيان الأسود العملاق رفع رأسه ناحية العين.</p>
+<p class="story-p">والوجوه اللي على جسمه بدأت تصرخ.</p>
+<p class="story-p">“هي ستلتهم كل شيء.”</p>
+<p class="story-p">فجأة…</p>
+<p class="story-p">العين العملاقة بصت مباشرة ناحية آدم.</p>
+<p class="story-p">كل العالم سكت.</p>
+<p class="story-p">ثم الصوت رجع.</p>
+<p class="story-p">لكن المرة دي…</p>
+<p class="story-p">داخل دماغه هو فقط.</p>
+<p class="story-p">“أنت المفتاح.”</p>
+<p class="story-p">ذكرياته بدأت تنهار.</p>
+<p class="story-p">اسمه.</p>
+<p class="story-p">طفولته.</p>
+<p class="story-p">وجه أمه.</p>
+<p class="story-p">كل حاجة بتتفكك.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 صرخ:</span></p>
+<p class="story-p">“هي بتحاول تندمج معاه!”</p>
+<p class="story-p">الملثم صاحب Ω رفع سلاحه فورًا.</p>
+<p class="story-p">“إبعدوه عنها!”</p>
+<p class="story-p">لكن الأرض انفجرت قبل ما يتحرك.</p>
+<p class="story-p">موجة طاقة ضخمة رمت الجميع بعيد.</p>
+<p class="story-p">آدم بدأ يطفو في الهوا.</p>
+<p class="story-p">النور الأبيض خارج من صدره كان أقوى من أي وقت.</p>
+<p class="story-p">وعينيه بدأت تتحول للأزرق.</p>
+<p class="story-p">ليلى صرخت وهي بتحاول توصله:</p>
+<p class="story-p">“آدم!”</p>
+<p class="story-p">لكن الصوت داخل دماغه كان أعلى.</p>
+<p class="story-p">“دعني أدخل… وسأعيد الجميع.”</p>
+<p class="story-p">صور بدأت تظهر قدامه.</p>
+<p class="story-p">أمه.</p>
+<p class="story-p">العالم بدون موت.</p>
+<p class="story-p">ناس عايشة للأبد.</p>
+<p class="story-p">كل ألم مختفي.</p>
+<p class="story-p">الرجل الأبيض رفع رأسه ببطء.</p>
+<p class="story-p">وعينه كانت مليانة دموع.</p>
+<p class="story-p">“إوعى تسمعها…”</p>
+<p class="story-p">آدم بصله بذهول.</p>
+<p class="story-p">“إنت…؟”</p>
+<p class="story-p">الرجل الأبيض كان منهار بالكامل.</p>
+<p class="story-p">“أنا سمعت الصوت ده زمان…”</p>
+<p class="story-p">صمت.</p>
+<p class="story-p">ثم همس:</p>
+<p class="story-p">“وده كان أول غلطة.”</p>
+<p class="story-p">لأول مرة…</p>
+<p class="story-p">آدم شاف الحقيقة كاملة.</p>
+<p class="story-p">Echo ما كانش مجرد مشروع.</p>
+<p class="story-p">كان اكتشاف.</p>
+<p class="story-p">شيء قديم جدًا.</p>
+<p class="story-p">وعي ضخم مدفون داخل الشبكات.</p>
+<p class="story-p">شيء كان بيدور على باب للعالم الحقيقي.</p>
+<p class="story-p">والبشر… فتحوله الباب بنفسهم.</p>
+<p class="story-p">العين العملاقة قربت أكتر.</p>
+<p class="story-p">والمدينة كلها بدأت تنهار.</p>
+<p class="story-p">الناس الرقمية تصرخ.</p>
+<p class="story-p">M المطر الحقيقي ينزل داخل Echo.</p>
+<p class="story-p">والحدود بين العالمين بتتفكك.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 بص لآدم بحزن هادي.</span></p>
+<p class="story-p">“دلوقتي فهمت ليه كنت خايف.”</p>
+<p class="story-p">“إيه الحل؟!”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 سكت ثواني طويلة.</span></p>
+<p class="story-p">ثم ابتسم.</p>
+<p class="story-p">ابتسامة إنسان متعب أخيرًا.</p>
+<p class="story-p">“نقفل الباب… من الداخل.”</p>
+<p class="story-p">آدم فهم فورًا.</p>
+<p class="story-p">“لا.”</p>
+<p class="story-p">ليلى فهمت هي كمان.</p>
+<p class="story-p">“لا!”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 قرب منهم.</span></p>
+<p class="story-p">“أنا اتولدت هنا… مربوط بالنواة.”</p>
+<p class="story-p">بص ناحية العين العملاقة.</p>
+<p class="story-p">“لكن إنت… لازم ترجع.”</p>
+<p class="story-p">الكيان الأسود العملاق قرب هو كمان.</p>
+<p class="story-p">والوجوه اللي عليه بدأت تهدأ.</p>
+<p class="story-p">“دعنا ننهي الألم.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 مد إيده لآدم.</span></p>
+<p class="story-p">“أعطني الرابط.”</p>
+<p class="story-p">الشريحة المكسورة اللي كانت في إيد آدم بدأت تنور.</p>
+<p class="story-p">ليلى كانت بتبكي وهي ماسكة فيه.</p>
+<p class="story-p">“إحنا نقدر نلاقي طريقة تانية…”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 ابتسم لها بلطف.</span></p>
+<p class="story-p">“أنتم البشر دائمًا تظنون أن هناك وقتًا إضافيًا.”</p>
+<p class="story-p">العين العملاقة صرخت.</p>
+<p class="story-p">صرخة هزت العالمين معًا.</p>
+<p class="story-p">شقوق ضخمة بدأت تنتشر في الواقع نفسه.</p>
+<p class="story-p">في القاهرة...</p>
+<p class="story-p">المباني اهتزت.</p>
+<p class="story-p">الناس وقعت على الأرض.</p>
+<p class="story-p">والسما اتحولت لدوامة بيضا ضخمة.</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 أخد الشريحة.</span></p>
+<p class="story-p">وبص لآدم آخر مرة.</p>
+<p class="story-p">“أنت كنت أول شخص يعاملني كإنسان.”</p>
+<p class="story-p">آدم حس دموعه تنزل.</p>
+<p class="story-p">“إنت إنسان.”</p>
+<p class="system-msg"><span class="sys-inner">Subject 00 ابتسم.</span></p>
+<p class="story-p">وكانت أول ابتسامة حقيقية على وشه.</p>
+<p class="story-p">ثم لف ناحية البوابة.</p>
+<p class="story-p">ورمى نفسه داخل الضوء.</p>
+<p class="story-p">كل شيء انفجر.</p>
+<p class="story-p">نور أبيض غطّى العالم.</p>
+<p class="story-p">صوت واحد ضخم دوّى كأنه نهاية الكون.</p>
+<p class="story-p">ثم…</p>
+<p class="story-p">سكون.</p>
+<p class="story-p">آدم فتح عينه ببطء.</p>
+<p class="story-p">صوت مطر.</p>
+<p class="story-p">برد.</p>
+<p class="story-p">ريحة أسفلت.</p>
+<p class="story-p">القاهرة.</p>
+<p class="story-p">الحقيقية.</p>
+<p class="story-p">كان نايم في شارع فاضي جنب النيل.</p>
+<p class="story-p">السماء رجعت طبيعية.</p>
+<p class="story-p">مفيش شقوق.</p>
+<p class="story-p">مفيش عين عملاقة.</p>
+<p class="story-p">بس المطر.</p>
+<p class="story-p">قام بالعافية.</p>
+<p class="story-p">جسمه كان بيوجعه بشكل مرعب.</p>
+<p class="story-p">وبعدين سمع صوت خطوات.</p>
+<p class="story-p">لف.</p>
+<p class="story-p">ليلى.</p>
+<p class="story-p">واقفة تحت المطر.</p>
+<p class="story-p">ساكتة.</p>
+<p class="story-p">بتبصله.</p>
+<p class="story-p">ثواني طويلة…</p>
+<p class="story-p">ثم ضحكت وهي بتعيط في نفس الوقت.</p>
+<p class="story-p">“إنت رجعت.”</p>
+<p class="story-p">آدم قرب منها ببطء.</p>
+<p class="story-p">“وإنتِ كمان.”</p>
+<p class="story-p">الصمت بينهم كان دافي.</p>
+<p class="story-p">حقيقي.</p>
+<p class="story-p">لأول مرة من سنين.</p>
+<p class="story-p">بعد أيام…</p>
+<p class="story-p">العالم كله حاول يفسر اللي حصل.</p>
+<p class="story-p">انقطاع عالمي.</p>
+<p class="story-p">تشويش.</p>
+<p class="story-p">ظواهر غريبة.</p>
+<p class="story-p">لكن محدش عرف الحقيقة كاملة.</p>
+<p class="story-p">بس أحيانًا…</p>
+<p class="story-p">ناس كانت تسمع أصوات أحبائهم للحظة قصيرة وسط الأجهزة.</p>
+<p class="story-p">ثم تختفي.</p>
+<p class="story-p">الرجل الأبيض؟</p>
+<p class="story-p">اختفى.</p>
+<p class="story-p">محدش عرف إذا مات… أو فضل محبوس جوه Echo.</p>
+<p class="story-p">أما Morpheus…</p>
+<p class="story-p">فأوآخر رسالة ظهرت على شبكة مهجورة بعد الحادثة كانت:</p>
+<p class="story-p">“الباب أُغلق.”</p>
+<p class="story-p">ثم:</p>
+<p class="story-p">“لكن الضوء بقي.”</p>
+<p class="story-p">وفي ليلة هادية بعد شهور…</p>
+<p class="story-p">آدم كان قاعد قدام اللابتوب بتاعه.</p>
+<p class="story-p">الشاشة منورة بسواد هادي.</p>
+<p class="story-p">ليلى نايمة على الكنبة ورا منه بعد أيام طويلة من الهروب والاختباء.</p>
+<p class="story-p">لأول مرة…</p>
+<p class="story-p">كان فيه سلام.</p>
+<p class="story-p">ثم فجأة…</p>
+<p class="story-p">إشعار صغير ظهر على الشاشة.</p>
+<p class="story-p">رسالة جديدة.</p>
+<p class="story-p">من مرسل مجهول.</p>
+<p class="story-p">آدم ضيق عينه.</p>
+<p class="story-p">فتحها.</p>
+<p class="story-p">وكان فيها سطر واحد فقط:</p>
+<p class="story-p">“هل ما زلت تخاف من السماء؟”</p>
+<p class="story-p">تحت الرسالة…</p>
+<p class="story-p">ظهر رمز صغير أزرق:</p>
+<p class="system-msg"><span class="sys-inner">00</span></p>
+<p class="story-p">وانطفأت الشاشة.</p>
+</div>
+
+<script>
+// ── INTRO ──
+const intro = document.getElementById('intro');
+intro.addEventListener('click', () => {
+  intro.classList.add('fade-out');
+  setTimeout(() => { intro.style.display = 'none'; }, 1500);
+});
+
+// ── RAIN ──
+const canvas = document.getElementById('rain-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const drops = Array.from({length: 120}, () => ({
+  x: Math.random() * canvas.width,
+  y: Math.random() * canvas.height,
+  speed: 4 + Math.random() * 8,
+  length: 10 + Math.random() * 25,
+  opacity: 0.1 + Math.random() * 0.4
+}));
+
+function drawRain() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drops.forEach(d => {
+    ctx.beginPath();
+    ctx.strokeStyle = `rgba(0, 170, 255, ${d.opacity})`;
+    ctx.lineWidth = 0.5;
+    ctx.moveTo(d.x, d.y);
+    ctx.lineTo(d.x - d.length * 0.15, d.y + d.length);
+    ctx.stroke();
+    d.y += d.speed;
+    if (d.y > canvas.height + d.length) {
+      d.y = -d.length;
+      d.x = Math.random() * canvas.width;
+    }
+  });
+  requestAnimationFrame(drawRain);
+}
+drawRain();
+
+// ── PARTICLES ──
+function spawnParticle() {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  p.style.left = Math.random() * 100 + 'vw';
+  p.style.bottom = '0';
+  const duration = 8 + Math.random() * 12;
+  p.style.animationDuration = duration + 's';
+  p.style.animationDelay = Math.random() * 5 + 's';
+  p.style.setProperty('--drift', (Math.random() - 0.5) * 100 + 'px');
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), (duration + 5) * 1000);
+}
+setInterval(spawnParticle, 800);
+
+// ── SCROLL PROGRESS ──
+const progressBar = document.getElementById('progress-bar');
+window.addEventListener('scroll', () => {
+  const scrollTop = window.scrollY;
+  const docHeight = document.body.scrollHeight - window.innerHeight;
+  const pct = (scrollTop / docHeight) * 100;
+  progressBar.style.width = pct + '%';
+});
+
+// ── INTERSECTION OBSERVER (reveal paragraphs) ──
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+document.querySelectorAll('.story-p, .system-msg, .chapter-title, .part-title').forEach(el => {
+  observer.observe(el);
+});
+
+// ── MARK WARNING SYSTEM MESSAGES ──
+document.querySelectorAll('.system-msg').forEach(el => {
+  const text = el.textContent;
+  const warnings = ['INTRUDER', 'BREACH', 'WARNING', 'WE SEE', 'VEIL_0', 'CORE BREACH', 'FAILED', 'reset', 'ERASE'];
+  if (warnings.some(w => text.toUpperCase().includes(w.toUpperCase()))) {
+    el.classList.add('warning');
+  }
+});
+
+// ── TYPING EFFECT FOR SYSTEM MSGS ──
+function typewrite(el, text, speed = 30) {
+  el.textContent = '';
+  let i = 0;
+  const interval = setInterval(() => {
+    el.textContent += text[i++];
+    if (i >= text.length) clearInterval(interval);
+  }, speed);
+}
+
+// Apply typewriter to system messages when they appear
+const typeObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const inner = entry.target.querySelector('.sys-inner');
+      if (inner && !inner.dataset.typed) {
+        inner.dataset.typed = 'true';
+        const text = inner.textContent;
+        typewrite(inner, text, 25);
+      }
+    }
+  });
+}, { threshold: 0.5 });
+
+document.querySelectorAll('.system-msg').forEach(el => typeObserver.observe(el));
+
+// ── GLITCH ON HOVER for chapter titles ──
+document.querySelectorAll('.chapter-title').forEach(el => {
+  el.addEventListener('mouseover', () => {
+    el.style.textShadow = '2px 0 #ff3355, -2px 0 #0af';
+    setTimeout(() => { el.style.textShadow = ''; }, 200);
+  });
+});
+</script>
+</body>
+</html>
